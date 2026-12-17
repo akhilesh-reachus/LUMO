@@ -1,0 +1,173 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-main: #111820;
+  --bg-sidebar: #151E27;
+  --bg-card: #1C2732;
+  --bg-elevated: #253240;
+  --border-subtle: #344252;
+  --accent-primary: #FF8A45;
+  --accent-secondary: #5DD6C0;
+  --text-primary: #F4F0E8;
+  --text-secondary: #A6B0BB;
+  --warning: #FFC46B;
+  --critical: #FF5F63;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Precision industrial scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #344252;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 138, 69, 0.6);
+}
+
+/* Custom Range Slider for Token Allocation */
+input[type='range'].obsidian-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].obsidian-slider:focus {
+  outline: none;
+}
+
+input[type='range'].obsidian-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+}
+
+input[type='range'].obsidian-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  background: #FF8A45;
+  border: 2px solid #111820;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(255, 138, 69, 0.7), 0 2px 8px rgba(0, 0, 0, 0.6);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+input[type='range'].obsidian-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 2px rgba(255, 138, 69, 0.9), 0 0 12px rgba(255, 138, 69, 0.35);
+}
+
+input[type='range'].obsidian-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  background: #FF8A45;
+  border: 2px solid #111820;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(255, 138, 69, 0.7);
+  transition: transform 0.12s ease;
+}
+
+/* Highlight.js Midnight Graphite theme */
+.hljs {
+  color: #F4F0E8;
+  background: transparent;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #728090;
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-subst {
+  color: #FF8A45;
+  font-weight: 500;
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag .hljs-attr {
+  color: #FFC46B;
+}
+
+.hljs-string,
+.hljs-doctag {
+  color: #5DD6C0;
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-selector-id,
+.hljs-function .hljs-title {
+  color: #F4F0E8;
+  font-weight: 600;
+}
+
+.hljs-type,
+.hljs-class .hljs-title,
+.hljs-built_in {
+  color: #8FC9E8;
+}
+
+.hljs-attribute,
+.hljs-property {
+  color: #C7D1DC;
+}
+
+.hljs-meta,
+.hljs-symbol,
+.hljs-bullet {
+  color: #FF5F63;
+}
+
+/* Subtle telemetry grid */
+.obsidian-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(52, 66, 82, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(52, 66, 82, 0.16) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
