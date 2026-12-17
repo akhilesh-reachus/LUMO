@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { ROLES } from '../constants/enums.js';
+import { ROLES, USER_STATUSES } from '../constants/enums.js';
 
 const { Schema } = mongoose;
 
@@ -39,10 +39,26 @@ const userSchema = new Schema(
       default: ROLES.MEMBER,
       required: true,
     },
+    status: {
+      type: String,
+      enum: Object.values(USER_STATUSES),
+      default: USER_STATUSES.ACTIVE,
+      required: true,
+    },
     isActive: {
       type: Boolean,
       default: true,
       required: true,
+    },
+    apiAccessEnabled: {
+      type: Boolean,
+      default: true,
+      required: true,
+    },
+    adminNotes: {
+      type: String,
+      default: '',
+      maxlength: 2000,
     },
     tokenVersion: {
       type: Number,
@@ -51,6 +67,10 @@ const userSchema = new Schema(
       required: true,
     },
     lastLoginAt: {
+      type: Date,
+      default: null,
+    },
+    lastActiveAt: {
       type: Date,
       default: null,
     },
@@ -66,7 +86,19 @@ const userSchema = new Schema(
   }
 );
 
+userSchema.pre('validate', function syncActiveAndStatus() {
+  if (this.isModified('status') && !this.isModified('isActive')) {
+    this.isActive = this.status === USER_STATUSES.ACTIVE;
+  } else if (this.isModified('isActive') && !this.isModified('status')) {
+    this.status = this.isActive ? USER_STATUSES.ACTIVE : USER_STATUSES.INACTIVE;
+  }
+  if (this.status === USER_STATUSES.SUSPENDED) {
+    this.isActive = false;
+  }
+});
+
 userSchema.index({ role: 1, isActive: 1 });
+userSchema.index({ status: 1 });
 userSchema.index({ createdAt: 1 });
 
 userSchema.virtual('tokenAllocation', {

@@ -1,4 +1,5 @@
-import type { AdminAuditEntry, AdminUserRecord, UserStatus } from '../types';
+import type { AdminUserRecord, UserRole, UserStatus } from '../types';
+import type { AdminAuditEntry } from '../types';
 import { apiRequest } from './apiClient';
 
 export const userService = {
@@ -7,11 +8,14 @@ export const userService = {
   },
 
   createUser(payload: {
-    name: string;
+    fullName: string;
     email: string;
+    username?: string;
     password: string;
-    role?: 'admin' | 'user';
-    tokenLimit?: number;
+    role?: UserRole;
+    allocatedTokens?: number;
+    apiAccessEnabled?: boolean;
+    adminNotes?: string;
   }): Promise<{ user: AdminUserRecord }> {
     return apiRequest<{ user: AdminUserRecord }>('/api/admin/users', {
       method: 'POST',
@@ -28,10 +32,11 @@ export const userService = {
   updateUser(
     userId: string,
     payload: {
-      tokenLimit?: number;
+      allocatedTokens?: number;
       status?: UserStatus;
       apiAccessEnabled?: boolean;
       adminNotes?: string;
+      role?: UserRole;
     }
   ): Promise<{ user: AdminUserRecord; auditLog: AdminAuditEntry[] }> {
     return apiRequest<{ user: AdminUserRecord; auditLog: AdminAuditEntry[] }>(
@@ -44,12 +49,14 @@ export const userService = {
   },
 
   resetMonthlyUsage(
-    userId: string
+    userId: string,
+    reason?: string
   ): Promise<{ user: AdminUserRecord; auditLog: AdminAuditEntry[] }> {
     return apiRequest<{ user: AdminUserRecord; auditLog: AdminAuditEntry[] }>(
       `/api/admin/users/${userId}/reset-usage`,
       {
         method: 'POST',
+        body: JSON.stringify(reason ? { reason } : {}),
       }
     );
   },

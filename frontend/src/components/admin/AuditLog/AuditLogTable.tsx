@@ -40,17 +40,17 @@ export const AuditLogTable: React.FC<AuditLogTableProps> = ({
                     {row.action}
                   </span>
                 </td>
-                <td className="px-3.5 py-2.5 text-[#F4F0E8]">{row.admin_name}</td>
+                <td className="px-3.5 py-2.5 text-[#F4F0E8]">{row.adminName}</td>
                 <td className="px-3.5 py-2.5 text-[#A6B0BB]">
-                  {row.target_user_name || 'Platform Global'}
+                  {row.targetUserName || 'Platform Global'}
                 </td>
                 <td className="px-3.5 py-2.5 font-mono-num text-[11px]">
-                  <span className="text-[#728090]">{row.previous_value}</span>
+                  <span className="text-[#728090]">{row.previousValue || '—'}</span>
                   <span className="mx-1.5 text-[#FF8A45]">→</span>
-                  <span className="text-[#5DD6C0]">{row.new_value}</span>
+                  <span className="text-[#5DD6C0]">{row.newValue || '—'}</span>
                 </td>
                 <td className="px-3.5 py-2.5 font-mono-num text-[#728090] text-right">
-                  {formatConversationTimestamp(row.timestamp)}
+                  {formatConversationTimestamp(row.createdAt)}
                 </td>
               </tr>
             ))}

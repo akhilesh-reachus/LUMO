@@ -20,8 +20,8 @@ const RootRouter: React.FC = () => {
     return <LoginScreen />;
   }
 
-  // Strict RBAC: normal users can NEVER render or access AdminShell
-  if (user.role !== 'admin') {
+  // Strict RBAC: normal MEMBER users can NEVER render or access AdminShell
+  if (user.role !== 'ADMIN') {
     return <UserChatbotApp />;
   }
 

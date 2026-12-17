@@ -45,55 +45,58 @@ export const TokenAnalyticsPage: React.FC<TokenAnalyticsPageProps> = ({
 
   const toggleBudgetThreshold = async (threshold: number) => {
     setSavingThreshold(true);
-    const current = new Set(budget.alertThresholds);
-    if (current.has(threshold)) current.delete(threshold);
-    else current.add(threshold);
+    try {
+      const current = new Set(budget.alertThresholds);
+      if (current.has(threshold)) current.delete(threshold);
+      else current.add(threshold);
 
-    const next = Array.from(current).sort((a, b) => a - b);
-    await adminService.updatePlatformBudget({ alertThresholds: next });
-    await onRefresh();
-    setSavingThreshold(false);
-    setFeedback(`Updated budget alert thresholds: ${next.join('%, ')}%`);
-    setTimeout(() => setFeedback(null), 2400);
+      const next = Array.from(current).sort((a, b) => a - b);
+      await adminService.updatePlatformBudget({ alertThresholds: next });
+      await onRefresh();
+      setFeedback(`Updated budget alert thresholds: ${next.join('%, ')}%`);
+      setTimeout(() => setFeedback(null), 2400);
+    } finally {
+      setSavingThreshold(false);
+    }
   };
 
-  const sortedBySpend = [...users].sort((a, b) => b.totalCostUSD - a.totalCostUSD);
+  const sortedBySpend = [...users].sort(
+    (a, b) => (b.allocation?.usedCostUsd ?? 0) - (a.allocation?.usedCostUsd ?? 0)
+  );
 
   return (
     <div className="space-y-5">
-      {/* Budget KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <StatCard
           label="Monthly Budget"
-          value={formatUSD(budget.monthlyBudgetUSD)}
+          value={formatUSD(budget.monthlyBudgetUsd)}
           sublabel="INTERNAL APP CAP"
           icon={<DollarSign className="w-3.5 h-3.5" />}
         />
         <StatCard
           label="Actual Expenditure"
-          value={formatUSD(budget.actualSpendUSD)}
+          value={formatUSD(budget.actualSpendUsd)}
           sublabel={`${budget.percentageConsumed}% CONSUMED`}
           tone="orange"
         />
         <StatCard
           label="Remaining Budget"
-          value={formatUSD(budget.remainingBudgetUSD)}
+          value={formatUSD(budget.remainingBudgetUsd)}
           sublabel="UNTIL HARD BLOCK"
           tone={budget.percentageConsumed >= 90 ? 'critical' : 'mint'}
         />
         <StatCard
           label="Input Token Cost"
-          value={`$${budget.inputCostUSD.toFixed(2)}`}
+          value={`$${budget.inputCostUsd.toFixed(2)}`}
           sublabel="MODEL-WEIGHTED"
         />
         <StatCard
           label="Output Token Cost"
-          value={`$${budget.outputCostUSD.toFixed(2)}`}
+          value={`$${budget.outputCostUsd.toFixed(2)}`}
           sublabel="MODEL-WEIGHTED"
         />
       </div>
 
-      {/* Budget Card + Alert Threshold Config */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="xl:col-span-7">
           <PlatformBudgetCard budget={budget} />
@@ -171,15 +174,14 @@ export const TokenAnalyticsPage: React.FC<TokenAnalyticsPageProps> = ({
             <div className="flex items-start gap-2 text-[11px] font-mono-num text-[#728090]">
               <ShieldAlert className="w-3.5 h-3.5 text-[#FF8A45] shrink-0 mt-0.5" />
               <span>
-                Pricing is computed per model (Sonnet 4, 3.7 Sonnet, Opus 4, 3.5 Haiku)
-                including prompt-cache usage when present.
+                Pricing is computed server-side per allowlisted Claude model including prompt-cache
+                usage when reported by Anthropic.
               </span>
             </div>
           )}
         </div>
       </div>
 
-      {/* Expenditure & Token Graph */}
       <UsageGraph
         data={timeSeries}
         range={range}
@@ -187,7 +189,6 @@ export const TokenAnalyticsPage: React.FC<TokenAnalyticsPageProps> = ({
         height={250}
       />
 
-      {/* Model-Wise Expenditure + Per-User Spend Tables */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="xl:col-span-7 rounded bg-[#1C2732] border border-[#344252] overflow-hidden">
           <div className="px-4 py-3 border-b border-[#344252] flex items-center justify-between">
@@ -213,7 +214,7 @@ export const TokenAnalyticsPage: React.FC<TokenAnalyticsPageProps> = ({
                 {modelBreakdown.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-6 text-center text-xs font-mono-num text-[#728090]">
-                      No Claude API usage recorded yet.
+                      No Claude API usage recorded in this billing period yet.
                     </td>
                   </tr>
                 ) : (
@@ -230,13 +231,13 @@ export const TokenAnalyticsPage: React.FC<TokenAnalyticsPageProps> = ({
                         {formatTokenCount(m.outputTokens)}
                       </td>
                       <td className="px-3.5 py-2.5 font-mono-num text-[#F4F0E8]">
-                        ${m.inputCostUSD.toFixed(2)}
+                        ${m.inputCostUsd.toFixed(2)}
                       </td>
                       <td className="px-3.5 py-2.5 font-mono-num text-[#F4F0E8]">
-                        ${m.outputCostUSD.toFixed(2)}
+                        ${m.outputCostUsd.toFixed(2)}
                       </td>
                       <td className="px-3.5 py-2.5 font-mono-num font-semibold text-[#FF8A45] text-right">
-                        ${m.totalCostUSD.toFixed(2)}
+                        ${m.totalCostUsd.toFixed(2)}
                       </td>
                     </tr>
                   ))
@@ -251,7 +252,7 @@ export const TokenAnalyticsPage: React.FC<TokenAnalyticsPageProps> = ({
             <h2 className="font-display font-semibold text-xs uppercase tracking-wider text-[#F4F0E8]">
               PER-USER API EXPENDITURE
             </h2>
-            <span className="text-[10px] font-mono-num text-[#728090]">TOP SEATS</span>
+            <span className="text-[10px] font-mono-num text-[#728090]">CURRENT PERIOD</span>
           </div>
           <div className="divide-y divide-[#344252]/70 max-h-[320px] overflow-y-auto">
             {sortedBySpend.map((u) => (
@@ -262,13 +263,13 @@ export const TokenAnalyticsPage: React.FC<TokenAnalyticsPageProps> = ({
                 className="w-full text-left px-4 py-2.5 hover:bg-[#253240]/60 flex items-center justify-between gap-2 transition-colors"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-medium text-[#F4F0E8] truncate">{u.name}</div>
+                  <div className="text-xs font-medium text-[#F4F0E8] truncate">{u.fullName}</div>
                   <div className="text-[10.5px] font-mono-num text-[#728090]">
-                    {formatTokenCount(u.totalTokens)} TOK
+                    {formatTokenCount(u.allocation?.usedTokens ?? 0)} TOK
                   </div>
                 </div>
                 <div className="font-mono-num text-xs font-semibold text-[#5DD6C0] shrink-0">
-                  {formatUSD(u.totalCostUSD)}
+                  {formatUSD(u.allocation?.usedCostUsd ?? 0)}
                 </div>
               </button>
             ))}

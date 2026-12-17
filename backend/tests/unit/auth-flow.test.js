@@ -112,7 +112,12 @@ describe('Unit Tests — Authentication HTTP Flow & Token Revocation (Mocked Mon
     }
   });
 
-  it('POST /api/auth/register returns 404 because public registration is disabled', async () => {
+  it('GET /api/auth/config exposes registration posture and POST /api/auth/register returns 404 when disabled', async () => {
+    const cfgRes = await fetch(`${baseUrl}/api/auth/config`);
+    const cfgBody = await cfgRes.json();
+    assert.equal(cfgRes.status, 200);
+    assert.equal(cfgBody.data.allowPublicRegistration, false);
+
     const res = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -186,6 +191,24 @@ describe('Unit Tests — Authentication HTTP Flow & Token Revocation (Mocked Mon
       body: JSON.stringify({ identifier: 'member@reachus.local', password: 'MemberPass123!' }),
     });
     assert.equal(blockedLoginRes.status, 403);
+  });
+
+  it('blocks suspended users on both login and existing Bearer tokens', async () => {
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'member@reachus.local', password: 'MemberPass123!' }),
+    });
+    const { data } = await loginRes.json();
+
+    memberDoc.status = 'SUSPENDED';
+
+    const meRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${data.accessToken}` },
+    });
+    assert.equal(meRes.status, 403);
+    const meErr = await meRes.json();
+    assert.equal(meErr.error.code, 'ACCOUNT_SUSPENDED');
   });
 
   it('seedDatabase creates initial admin and global budget idempotently and validates allocation bounds', async () => {

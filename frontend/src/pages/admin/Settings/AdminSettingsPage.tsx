@@ -4,6 +4,8 @@ import { AuditLogTable } from '../../../components/admin/AuditLog/AuditLogTable'
 import { ConfirmationDialog } from '../../../components/admin/ConfirmationDialog/ConfirmationDialog';
 import { adminService } from '../../../services/adminService';
 import type { AdminAuditEntry, PlatformOverviewResponse } from '../../../types';
+import { formatFullDate } from '../../../utils/dateGrouping';
+import { formatTokenCount, formatUSD } from '../../../utils/tokenCalculations';
 
 interface AdminSettingsPageProps {
   overview: PlatformOverviewResponse | null;
@@ -14,34 +16,38 @@ export const AdminSettingsPage: React.FC<AdminSettingsPageProps> = ({
   overview,
   onRefresh,
 }) => {
-  const [monthlyBudgetUSD, setMonthlyBudgetUSD] = useState<number>(
-    overview?.budget.monthlyBudgetUSD ?? 200
+  const [monthlyBudgetUsd, setMonthlyBudgetUsd] = useState<number>(
+    overview?.budget.monthlyBudgetUsd ?? 200
   );
   const [auditLog, setAuditLog] = useState<AdminAuditEntry[]>([]);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   useEffect(() => {
-    if (overview?.budget.monthlyBudgetUSD) {
-      setMonthlyBudgetUSD(overview.budget.monthlyBudgetUSD);
+    if (overview?.budget.monthlyBudgetUsd !== undefined) {
+      setMonthlyBudgetUsd(overview.budget.monthlyBudgetUsd);
     }
-  }, [overview?.budget.monthlyBudgetUSD]);
+  }, [overview?.budget.monthlyBudgetUsd]);
 
   useEffect(() => {
-    void adminService.getAuditLog().then((res) => setAuditLog(res.auditLog));
+    void adminService.getAuditLog().then((res) => setAuditLog(res.auditLog)).catch(() => {});
   }, [overview]);
 
   const saveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setErrorMsg(null);
     try {
-      await adminService.updatePlatformBudget({ monthlyBudgetUSD });
+      await adminService.updatePlatformBudget({ monthlyBudgetUsd });
       await onRefresh();
       const res = await adminService.getAuditLog();
       setAuditLog(res.auditLog);
-      setSavedMsg(`Monthly platform budget updated to $${monthlyBudgetUSD.toFixed(2)} USD.`);
+      setSavedMsg(`Monthly platform budget updated to $${monthlyBudgetUsd.toFixed(2)} USD.`);
       setTimeout(() => setSavedMsg(null), 2600);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to update budget cap.');
     } finally {
       setSaving(false);
     }
@@ -49,7 +55,12 @@ export const AdminSettingsPage: React.FC<AdminSettingsPageProps> = ({
 
   return (
     <div className="space-y-5 max-w-5xl">
-      {/* Configurable Monthly Claude Budget */}
+      {errorMsg && (
+        <div className="p-3 rounded border border-[#FF5F63]/50 bg-[#FF5F63]/10 text-xs text-[#F4F0E8]">
+          {errorMsg}
+        </div>
+      )}
+
       <form
         onSubmit={saveBudget}
         className="rounded bg-[#1C2732] border border-[#344252] p-5 space-y-4"
@@ -61,12 +72,12 @@ export const AdminSettingsPage: React.FC<AdminSettingsPageProps> = ({
               CLAUDE API MONTHLY BUDGET CAP (USD)
             </h2>
             <p className="text-xs text-[#A6B0BB] mt-1">
-              Configures the internal application spending cap enforced atomically by the
-              backend before dispatching Anthropic Messages API requests.
+              Configures the internal application spending cap enforced inside MongoDB ACID
+              reservations before dispatching Anthropic Messages API requests.
             </p>
           </div>
           <span className="text-[10px] font-mono-num px-2 py-1 rounded bg-[#111820] border border-[#344252] text-[#A6B0BB]">
-            INITIAL: $200.00
+            PERIOD: {overview?.budget.billingPeriod || '—'}
           </span>
         </div>
 
@@ -81,11 +92,11 @@ export const AdminSettingsPage: React.FC<AdminSettingsPageProps> = ({
             <input
               id="monthly-budget-usd"
               type="number"
-              min={10}
-              max={50000}
+              min={1}
+              max={1000000}
               step={10}
-              value={monthlyBudgetUSD}
-              onChange={(e) => setMonthlyBudgetUSD(Math.max(1, Number(e.target.value)))}
+              value={monthlyBudgetUsd}
+              onChange={(e) => setMonthlyBudgetUsd(Math.max(1, Number(e.target.value)))}
               className="w-full rounded bg-[#111820] border border-[#344252] focus:border-[#FF8A45] px-3 py-2 text-sm font-mono-num text-[#F4F0E8] focus:outline-none"
             />
           </div>
@@ -107,7 +118,6 @@ export const AdminSettingsPage: React.FC<AdminSettingsPageProps> = ({
         </div>
       </form>
 
-      {/* Security & Anthropic Key Posture */}
       <div className="rounded bg-[#1C2732] border border-[#344252] p-5 space-y-3">
         <div className="flex items-center justify-between border-b border-[#344252] pb-3">
           <h2 className="font-display font-semibold text-sm text-[#F4F0E8] flex items-center gap-2">
@@ -116,12 +126,12 @@ export const AdminSettingsPage: React.FC<AdminSettingsPageProps> = ({
           </h2>
           <span
             className={`text-[10.5px] font-mono-num px-2 py-0.5 rounded border ${
-              overview?.claudeMode === 'live'
+              overview?.claudeConfigured
                 ? 'bg-[#5DD6C0]/15 border-[#5DD6C0]/45 text-[#5DD6C0]'
-                : 'bg-[#FFC46B]/15 border-[#FFC46B]/45 text-[#FFC46B]'
+                : 'bg-[#FF5F63]/15 border-[#FF5F63]/45 text-[#FF5F63]'
             }`}
           >
-            {overview?.claudeMode === 'live' ? 'LIVE API KEY ACTIVE' : 'DEVELOPMENT MOCK MODE'}
+            {overview?.claudeConfigured ? 'ANTHROPIC KEY CONFIGURED' : 'API KEY NOT CONFIGURED'}
           </span>
         </div>
 
@@ -131,26 +141,69 @@ export const AdminSettingsPage: React.FC<AdminSettingsPageProps> = ({
             <div>
               <div className="font-semibold text-[#F4F0E8]">Server-Side Key Isolation</div>
               <p className="mt-0.5 text-[11px]">
-                Anthropic credentials (`ANTHROPIC_API_KEY`) are read exclusively by the
-                Node.js backend (`server/claudeClient.ts`) and never shipped to browser bundles.
+                Anthropic credentials (<code className="text-[#FF8A45]">ANTHROPIC_API_KEY</code>)
+                are read exclusively by the Express backend (
+                <code className="text-[#5DD6C0]">backend/src/services/claude.service.js</code>) and
+                never exposed to browser bundles.
               </p>
             </div>
           </div>
           <div className="p-3 rounded bg-[#111820] border border-[#344252]/70 flex items-start gap-2.5">
             <ShieldCheck className="w-4 h-4 text-[#FF8A45] shrink-0 mt-0.5" />
             <div>
-              <div className="font-semibold text-[#F4F0E8]">Atomic SQLite Ledger</div>
+              <div className="font-semibold text-[#F4F0E8]">Atomic MongoDB Ledger</div>
               <p className="mt-0.5 text-[11px]">
-                Token usage, USD cost, and budget validation execute inside serialized{' '}
-                <code className="text-[#5DD6C0]">BEGIN IMMEDIATE</code> transactions to prevent
-                concurrent overspend.
+                Token allocations, USD spending caps, and usage settlements execute inside
+                multi-document <code className="text-[#5DD6C0]">MongoDB ACID transactions</code>{' '}
+                using pre-flight capacity reservation.
               </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Platform Audit Log */}
+      {overview && overview.recentBillingCycles.length > 0 && (
+        <div className="space-y-2.5">
+          <h2 className="font-display font-semibold text-xs uppercase tracking-wider text-[#A6B0BB]">
+            ARCHIVED BILLING PERIOD SNAPSHOTS
+          </h2>
+          <div className="rounded bg-[#1C2732] border border-[#344252] overflow-hidden">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-[#151E27] text-[10px] font-mono-num uppercase text-[#A6B0BB]">
+                <tr>
+                  <th className="px-3.5 py-2.5 font-medium">Period</th>
+                  <th className="px-3.5 py-2.5 font-medium">Type</th>
+                  <th className="px-3.5 py-2.5 font-medium">Tokens</th>
+                  <th className="px-3.5 py-2.5 font-medium">Spend / Cap</th>
+                  <th className="px-3.5 py-2.5 font-medium text-right">Closed</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#344252]/70">
+                {overview.recentBillingCycles.map((snap) => (
+                  <tr key={snap.id}>
+                    <td className="px-3.5 py-2.5 font-mono-num text-[#FF8A45]">
+                      {snap.billingPeriod}
+                    </td>
+                    <td className="px-3.5 py-2.5 font-mono-num text-[#A6B0BB]">
+                      {snap.snapshotType}
+                    </td>
+                    <td className="px-3.5 py-2.5 font-mono-num text-[#F4F0E8]">
+                      {formatTokenCount(snap.consumedTokens)}
+                    </td>
+                    <td className="px-3.5 py-2.5 font-mono-num text-[#5DD6C0]">
+                      {formatUSD(snap.totalCostUsd)} / {formatUSD(snap.monthlyBudgetUsd)}
+                    </td>
+                    <td className="px-3.5 py-2.5 font-mono-num text-[#728090] text-right">
+                      {formatFullDate(snap.periodEndedAt)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
           <h2 className="font-display font-semibold text-xs uppercase tracking-wider text-[#A6B0BB]">
@@ -163,15 +216,14 @@ export const AdminSettingsPage: React.FC<AdminSettingsPageProps> = ({
         <AuditLogTable entries={auditLog} />
       </div>
 
-      {/* Clear All Non-Admin Data */}
       <div className="rounded bg-[#1C2732] border border-[#FF5F63]/40 p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="font-display font-semibold text-sm text-[#F4F0E8]">
             Clear Platform Data
           </h2>
           <p className="text-xs text-[#A6B0BB] mt-0.5">
-            Removes all standard user accounts, conversations, messages, alerts, and audit
-            logs while preserving your administrator login and resetting spend to $0.00.
+            Removes all non-admin user accounts, conversations, messages, and notifications while
+            preserving administrator logins and archiving billed usage records.
           </p>
         </div>
         <button
@@ -188,19 +240,23 @@ export const AdminSettingsPage: React.FC<AdminSettingsPageProps> = ({
       <ConfirmationDialog
         open={confirmClearOpen}
         title="Clear All Platform Data?"
-        description="This permanently deletes all non-admin users, conversations, messages, notifications, and audit logs, and resets token usage and spend to 0."
+        description="This permanently deletes all non-admin users, conversations, messages, and notifications, archives billed usage transactions, and resets current-period counters to zero."
         confirmLabel="Clear All Data"
         tone="critical"
         onCancel={() => setConfirmClearOpen(false)}
         onConfirm={async () => {
           setConfirmClearOpen(false);
           setSaving(true);
+          setErrorMsg(null);
           try {
             await adminService.resetPlatformData();
             await onRefresh();
-            setAuditLog([]);
+            const res = await adminService.getAuditLog();
+            setAuditLog(res.auditLog);
             setSavedMsg('All non-admin data cleared.');
             setTimeout(() => setSavedMsg(null), 2600);
+          } catch (err) {
+            setErrorMsg(err instanceof Error ? err.message : 'Unable to clear platform data.');
           } finally {
             setSaving(false);
           }

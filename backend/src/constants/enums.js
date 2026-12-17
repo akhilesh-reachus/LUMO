@@ -3,6 +3,12 @@ export const ROLES = Object.freeze({
   MEMBER: 'MEMBER',
 });
 
+export const USER_STATUSES = Object.freeze({
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+  SUSPENDED: 'SUSPENDED',
+});
+
 export const MESSAGE_ROLES = Object.freeze({
   USER: 'USER',
   ASSISTANT: 'ASSISTANT',
@@ -15,6 +21,11 @@ export const MESSAGE_STATUSES = Object.freeze({
   COMPLETED: 'COMPLETED',
   FAILED: 'FAILED',
   ABORTED: 'ABORTED',
+});
+
+export const MESSAGE_FEEDBACK = Object.freeze({
+  UP: 'up',
+  DOWN: 'down',
 });
 
 export const TRANSACTION_STATUSES = Object.freeze({
@@ -37,4 +48,12 @@ export const ALLOCATION_ACTIONS = Object.freeze({
   DECREASE: 'DECREASE',
   RESET_USAGE: 'RESET_USAGE',
   GLOBAL_BUDGET_UPDATE: 'GLOBAL_BUDGET_UPDATE',
+  BILLING_ROLLOVER: 'BILLING_ROLLOVER',
+  PLATFORM_RESET: 'PLATFORM_RESET',
+});
+
+export const NOTIFICATION_SEVERITIES = Object.freeze({
+  INFO: 'info',
+  WARNING: 'warning',
+  CRITICAL: 'critical',
 });

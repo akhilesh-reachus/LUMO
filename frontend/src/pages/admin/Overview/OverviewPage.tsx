@@ -82,7 +82,7 @@ const ActivityUserList: React.FC<{
             >
               <div className="min-w-0">
                 <div className="text-xs font-medium text-[#F4F0E8] truncate group-hover:text-[#FF8A45] transition-colors">
-                  {u.name}
+                  {u.fullName}
                 </div>
                 <div className="text-[10.5px] font-mono-num text-[#728090] truncate">
                   {u.email}
@@ -121,7 +121,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Top-Level Telemetry Strip (All 11 Required Metrics) */}
       <section aria-label="Platform key metrics" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <StatCard
           label="Registered / Active"
@@ -148,15 +147,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         />
         <StatCard
           label="API Expenditure"
-          value={formatUSD(budget.actualSpendUSD)}
-          sublabel={`OF ${formatUSD(budget.monthlyBudgetUSD)} BUDGET`}
+          value={formatUSD(budget.actualSpendUsd)}
+          sublabel={`OF ${formatUSD(budget.monthlyBudgetUsd)} BUDGET`}
           tone="mint"
           icon={<DollarSign className="w-3.5 h-3.5" />}
           onClick={() => onNavigate('analytics')}
         />
         <StatCard
           label="Remaining Budget"
-          value={formatUSD(budget.remainingBudgetUSD)}
+          value={formatUSD(budget.remainingBudgetUsd)}
           sublabel={`${(100 - budget.percentageConsumed).toFixed(1)}% AVAILABLE`}
           tone={budget.percentageConsumed >= 90 ? 'critical' : 'default'}
           icon={<Activity className="w-3.5 h-3.5" />}
@@ -177,7 +176,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         />
       </section>
 
-      {/* Primary Asymmetric Cluster: Signature Speedometer + $200 Budget Card */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="xl:col-span-6">
           <TokenSpeedometer
@@ -197,7 +195,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </div>
       </section>
 
-      {/* Platform Usage Graph */}
       <UsageGraph
         data={timeSeries}
         range={range}
@@ -205,13 +202,12 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         height={245}
       />
 
-      {/* User Activity Breakdown */}
       <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         <ActivityUserList
           title="Highest Consumers"
           badge="TOKENS"
           users={activity.highestConsumers}
-          metricRender={(u) => formatCompactTokens(u.totalTokens)}
+          metricRender={(u) => formatCompactTokens(u.allocation?.usedTokens ?? 0)}
           tone="orange"
           onSelectUser={onSelectUser}
           emptyText="No usage recorded."
@@ -220,7 +216,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           title="Most Active"
           badge="RECENCY"
           users={activity.mostActive}
-          metricRender={(u) => formatConversationTimestamp(u.lastActiveAt)}
+          metricRender={(u) => formatConversationTimestamp(u.lastActiveAt || u.createdAt)}
           tone="mint"
           onSelectUser={onSelectUser}
           emptyText="No recent activity."
@@ -229,7 +225,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           title="Approaching Limit"
           badge="75% - 99%"
           users={activity.approachingLimit}
-          metricRender={(u) => `${u.usagePercentage}%`}
+          metricRender={(u) => `${u.allocation?.usagePercentage ?? 0}%`}
           tone="warning"
           onSelectUser={onSelectUser}
           emptyText="No users in warning tier."
@@ -244,7 +240,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           }
           metricRender={(u) =>
             activity.exceedingLimit.length > 0
-              ? `${formatTokenCount(u.totalTokens)}`
+              ? `${formatTokenCount(u.allocation?.usedTokens ?? 0)}`
               : formatConversationTimestamp(u.createdAt)
           }
           tone={activity.exceedingLimit.length > 0 ? 'critical' : 'mint'}

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { MESSAGE_ROLES, MESSAGE_STATUSES } from '../constants/enums.js';
+import { MESSAGE_FEEDBACK, MESSAGE_ROLES, MESSAGE_STATUSES } from '../constants/enums.js';
 
 const { Schema } = mongoose;
 
@@ -41,6 +41,18 @@ const messageSchema = new Schema(
       min: 0,
       required: true,
     },
+    cacheCreationTokens: {
+      type: Number,
+      default: 0,
+      min: 0,
+      required: true,
+    },
+    cacheReadTokens: {
+      type: Number,
+      default: 0,
+      min: 0,
+      required: true,
+    },
     totalTokens: {
       type: Number,
       default: 0,
@@ -51,6 +63,11 @@ const messageSchema = new Schema(
       type: Schema.Types.Decimal128,
       default: () => mongoose.Types.Decimal128.fromString('0.000000'),
       required: true,
+    },
+    feedback: {
+      type: String,
+      enum: [...Object.values(MESSAGE_FEEDBACK), null],
+      default: null,
     },
     status: {
       type: String,

@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { env } from '../config/env.js';
+import { USER_STATUSES } from '../constants/enums.js';
 import { AppError, ERROR_CODES } from '../constants/errors.js';
 import { User } from '../models/User.js';
 
@@ -55,7 +56,7 @@ export async function authenticateJWT(req, _res, next, { UserModel = User } = {}
   }
 
   const user = await UserModel.findById(payload.sub)
-    .select('email username fullName role isActive tokenVersion')
+    .select('email username fullName role status isActive apiAccessEnabled tokenVersion')
     .lean();
 
   if (!user) {
@@ -67,7 +68,16 @@ export async function authenticateJWT(req, _res, next, { UserModel = User } = {}
     );
   }
 
-  if (!user.isActive) {
+  if (user.status === USER_STATUSES.SUSPENDED) {
+    return next(
+      new AppError('Your account has been suspended by an administrator.', {
+        statusCode: 403,
+        code: ERROR_CODES.ACCOUNT_SUSPENDED,
+      })
+    );
+  }
+
+  if (!user.isActive || (user.status && user.status !== USER_STATUSES.ACTIVE)) {
     return next(
       new AppError('Your account has been deactivated. Contact an administrator.', {
         statusCode: 403,
@@ -91,7 +101,9 @@ export async function authenticateJWT(req, _res, next, { UserModel = User } = {}
     username: user.username,
     fullName: user.fullName,
     role: user.role,
-    isActive: user.isActive,
+    status: user.status ?? USER_STATUSES.ACTIVE,
+    isActive: true,
+    apiAccessEnabled: user.apiAccessEnabled ?? true,
   };
 
   return next();

@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
   Bell,
   Gauge,
+  KeyRound,
   LogOut,
   MessageSquare,
   PanelLeftClose,
@@ -14,6 +15,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { ChangePasswordModal } from '../../auth/ChangePasswordModal';
 import { useAuth } from '../../../context/AuthContext';
 import type { AdminRoute } from '../../../types';
 
@@ -59,6 +61,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onSwitchToUserChat,
 }) => {
   const { user, logout } = useAuth();
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
 
   const navItems: NavItem[] = [
     { id: 'overview', label: 'Overview', icon: Gauge },
@@ -75,9 +78,15 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
+  const initials = (user?.fullName || 'AD')
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
   const renderInner = (isMobile = false) => (
     <div className="flex flex-col h-full w-[256px] bg-[#151E27] border-r border-[#344252] select-none">
-      {/* Brand Header */}
       <div className="h-14 px-4 border-b border-[#344252] flex items-center justify-between shrink-0">
         <button
           type="button"
@@ -105,7 +114,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         </button>
       </div>
 
-      {/* Navigation Links */}
       <nav className="flex-1 overflow-y-auto p-2.5 space-y-1" aria-label="Admin navigation">
         <div className="px-2.5 pt-1 pb-1.5 text-[9.5px] font-mono-num uppercase tracking-[0.16em] text-[#728090]">
           CONTROL PLANE
@@ -173,21 +181,15 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         </div>
       </nav>
 
-      {/* Admin Profile Footer & Logout */}
       <div className="p-3 border-t border-[#344252] bg-[#111820]/60 space-y-2.5 shrink-0">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded bg-[#253240] border border-[#FF8A45]/50 flex items-center justify-center font-display font-bold text-xs text-[#FF8A45] shrink-0">
-            {user?.name
-              .split(' ')
-              .map((n) => n[0])
-              .join('')
-              .slice(0, 2)
-              .toUpperCase()}
+            {initials}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-1">
               <span className="text-xs font-medium text-[#F4F0E8] truncate">
-                {user?.name}
+                {user?.fullName}
               </span>
               <span className="text-[9px] font-mono-num px-1.5 py-0.5 rounded bg-[#FF8A45]/15 text-[#FF8A45] border border-[#FF8A45]/30">
                 ADMIN
@@ -199,14 +201,24 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={logout}
-          className="w-full flex items-center justify-center gap-2 py-1.5 px-3 rounded border border-[#344252] bg-[#1C2732] hover:border-[#FF5F63]/50 hover:text-[#FF5F63] text-xs font-mono-num text-[#A6B0BB] transition-colors"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>SIGN OUT</span>
-        </button>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setPasswordModalOpen(true)}
+            className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded border border-[#344252] bg-[#1C2732] hover:border-[#FF8A45]/50 hover:text-[#FF8A45] text-[10.5px] font-mono-num text-[#A6B0BB] transition-colors"
+          >
+            <KeyRound className="w-3 h-3" />
+            <span>PASSWORD</span>
+          </button>
+          <button
+            type="button"
+            onClick={logout}
+            className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded border border-[#344252] bg-[#1C2732] hover:border-[#FF5F63]/50 hover:text-[#FF5F63] text-[10.5px] font-mono-num text-[#A6B0BB] transition-colors"
+          >
+            <LogOut className="w-3 h-3" />
+            <span>SIGN OUT</span>
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -258,6 +270,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           </div>
         )}
       </AnimatePresence>
+
+      <ChangePasswordModal
+        open={passwordModalOpen}
+        onClose={() => setPasswordModalOpen(false)}
+      />
     </>
   );
 };

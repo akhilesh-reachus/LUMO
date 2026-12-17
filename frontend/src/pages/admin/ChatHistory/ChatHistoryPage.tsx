@@ -59,7 +59,7 @@ export const ChatHistoryPage: React.FC<ChatHistoryPageProps> = ({
     const q = userSearch.trim().toLowerCase();
     if (!q) return users;
     return users.filter(
-      (u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
+      (u) => u.fullName.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
     );
   }, [users, userSearch]);
 
@@ -107,7 +107,6 @@ export const ChatHistoryPage: React.FC<ChatHistoryPageProps> = ({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      {/* Left User Roster Panel */}
       <div className="lg:col-span-4 rounded bg-[#1C2732] border border-[#344252] flex flex-col overflow-hidden max-h-[680px]">
         <div className="p-3 border-b border-[#344252] bg-[#151E27] space-y-2.5">
           <div className="text-[10px] font-mono-num uppercase tracking-[0.14em] text-[#FF8A45]">
@@ -139,12 +138,12 @@ export const ChatHistoryPage: React.FC<ChatHistoryPageProps> = ({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-[#F4F0E8] truncate">{u.name}</span>
+                  <span className="text-xs font-medium text-[#F4F0E8] truncate">{u.fullName}</span>
                   <span
                     className={`text-[9.5px] font-mono-num uppercase ${
-                      u.status === 'suspended'
+                      u.status === 'SUSPENDED'
                         ? 'text-[#FF5F63]'
-                        : u.status === 'inactive'
+                        : u.status === 'INACTIVE'
                         ? 'text-[#FFC46B]'
                         : 'text-[#5DD6C0]'
                     }`}
@@ -157,7 +156,7 @@ export const ChatHistoryPage: React.FC<ChatHistoryPageProps> = ({
                 </div>
                 <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono-num text-[#728090]">
                   <span>{u.conversationCount} THREADS</span>
-                  <span>{formatConversationTimestamp(u.lastActiveAt)}</span>
+                  <span>{formatConversationTimestamp(u.lastActiveAt || u.createdAt)}</span>
                 </div>
               </button>
             );
@@ -165,7 +164,6 @@ export const ChatHistoryPage: React.FC<ChatHistoryPageProps> = ({
         </div>
       </div>
 
-      {/* Right Conversation List or Transcript Viewer */}
       <div className="lg:col-span-8 space-y-3">
         {openedConv ? (
           <ConversationViewer
@@ -175,7 +173,6 @@ export const ChatHistoryPage: React.FC<ChatHistoryPageProps> = ({
           />
         ) : (
           <div className="rounded bg-[#1C2732] border border-[#344252] overflow-hidden">
-            {/* Search & Filters */}
             <div className="p-3.5 border-b border-[#344252] bg-[#151E27] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -183,7 +180,9 @@ export const ChatHistoryPage: React.FC<ChatHistoryPageProps> = ({
                     INSPECTING USER CONVERSATIONS
                   </div>
                   <h2 className="font-display font-semibold text-sm text-[#F4F0E8]">
-                    {selectedUser ? `${selectedUser.name} (${selectedUser.email})` : 'Select a user'}
+                    {selectedUser
+                      ? `${selectedUser.fullName} (${selectedUser.email})`
+                      : 'Select a user'}
                   </h2>
                 </div>
                 <span className="text-[10.5px] font-mono-num px-2 py-0.5 rounded bg-[#111820] border border-[#344252] text-[#A6B0BB]">
@@ -236,7 +235,6 @@ export const ChatHistoryPage: React.FC<ChatHistoryPageProps> = ({
               </div>
             </div>
 
-            {/* Conversation Rows */}
             <div className="divide-y divide-[#344252]/70">
               {loadingConvs ? (
                 <div className="p-6 text-center text-xs font-mono-num text-[#A6B0BB]">
@@ -258,6 +256,11 @@ export const ChatHistoryPage: React.FC<ChatHistoryPageProps> = ({
                       <span className="font-display font-semibold text-sm text-[#F4F0E8] flex items-center gap-2">
                         <MessageSquare className="w-3.5 h-3.5 text-[#FF8A45]" />
                         {c.title}
+                        {c.deletedByUser && (
+                          <span className="text-[9.5px] font-mono-num px-1.5 py-0.5 rounded bg-[#FF5F63]/15 text-[#FF5F63]">
+                            ARCHIVED BY USER
+                          </span>
+                        )}
                       </span>
                       <div className="flex items-center gap-2 text-[10.5px] font-mono-num">
                         <span className="px-2 py-0.5 rounded bg-[#111820] border border-[#344252] text-[#5DD6C0]">
@@ -278,7 +281,6 @@ export const ChatHistoryPage: React.FC<ChatHistoryPageProps> = ({
               )}
             </div>
 
-            {/* Pagination */}
             {totalPages > 1 && (
               <div className="px-4 py-2.5 bg-[#151E27] border-t border-[#344252] flex items-center justify-between text-[11px] font-mono-num text-[#A6B0BB]">
                 <span>

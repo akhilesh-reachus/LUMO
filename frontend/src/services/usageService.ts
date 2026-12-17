@@ -6,6 +6,7 @@ export const usageService = {
     userIds: string[];
     operation: 'assign' | 'increase' | 'decrease' | 'reset_usage';
     amount?: number;
+    reason?: string;
   }): Promise<{ users: AdminUserRecord[] }> {
     return apiRequest<{ users: AdminUserRecord[] }>('/api/admin/limits/bulk', {
       method: 'POST',

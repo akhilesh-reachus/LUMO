@@ -2,8 +2,8 @@ import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { connectDatabase, disconnectDatabase } from '../config/database.js';
-import { env as defaultEnv } from '../config/env.js';
-import { ALLOCATION_ACTIONS, ALLOCATION_SCOPES, ROLES } from '../constants/enums.js';
+import { env as defaultEnv, validateSeedAdminPassword } from '../config/env.js';
+import { ALLOCATION_ACTIONS, ALLOCATION_SCOPES, ROLES, USER_STATUSES } from '../constants/enums.js';
 import * as defaultModels from '../models/index.js';
 import { logger } from '../utils/logger.js';
 
@@ -20,7 +20,9 @@ export async function ensureAllIndexes(models = defaultModels) {
     models.TokenUsageTransaction,
     models.TokenAllocationHistory,
     models.AdminAuditLog,
-  ];
+    models.Notification,
+    models.BillingCycleSnapshot,
+  ].filter(Boolean);
   await Promise.all(modelList.map((model) => model.createIndexes()));
 }
 
@@ -34,6 +36,9 @@ export async function seedDatabase({
 } = {}) {
   const globalBudgetTokens = Number(env.INITIAL_GLOBAL_TOKEN_BUDGET);
   const adminAllocatedTokens = Number(env.SEED_ADMIN_ALLOCATED_TOKENS);
+  const initialMonthlyBudgetUsd = Number(env.INITIAL_MONTHLY_BUDGET_USD ?? 200);
+  const defaultUserAllowance = Number(env.DEFAULT_USER_ALLOCATION_TOKENS ?? 100_000);
+  const maxIndividualAllowance = Number(env.MAX_INDIVIDUAL_ALLOCATION_TOKENS ?? 250_000);
 
   if (adminAllocatedTokens > globalBudgetTokens) {
     throw new Error(
@@ -41,9 +46,17 @@ export async function seedDatabase({
     );
   }
 
-  const normalizedEmail = env.SEED_ADMIN_EMAIL.trim().toLowerCase();
-  const normalizedUsername = env.SEED_ADMIN_USERNAME.trim().toLowerCase();
-  const passwordHash = await bcrypt.hash(env.SEED_ADMIN_PASSWORD, env.BCRYPT_ROUNDS);
+  const normalizedEmail = String(env.SEED_ADMIN_EMAIL || '').trim().toLowerCase();
+  const normalizedUsername = String(env.SEED_ADMIN_USERNAME || 'admin').trim().toLowerCase();
+  if (!normalizedEmail) {
+    throw new Error('SEED_ADMIN_EMAIL is required to bootstrap the initial admin account');
+  }
+
+  validateSeedAdminPassword(env.SEED_ADMIN_PASSWORD);
+
+  const passwordHash = await bcrypt.hash(env.SEED_ADMIN_PASSWORD, env.BCRYPT_ROUNDS || 12);
+  const now = new Date();
+  const currentBillingPeriod = now.toISOString().slice(0, 7);
 
   await ensureAllIndexes(models);
 
@@ -55,7 +68,11 @@ export async function seedDatabase({
       let adminCreated = false;
 
       let admin = await models.User.findOne({
-        $or: [{ email: normalizedEmail }, { username: normalizedUsername }],
+        $or: [
+          { email: normalizedEmail },
+          { username: normalizedUsername },
+          { role: ROLES.ADMIN },
+        ],
       }).session(session);
 
       if (!admin) {
@@ -64,10 +81,12 @@ export async function seedDatabase({
             {
               email: normalizedEmail,
               username: normalizedUsername,
-              fullName: env.SEED_ADMIN_FULL_NAME.trim(),
+              fullName: (env.SEED_ADMIN_FULL_NAME || 'System Administrator').trim(),
               passwordHash,
               role: ROLES.ADMIN,
+              status: USER_STATUSES.ACTIVE,
               isActive: true,
+              apiAccessEnabled: true,
             },
           ],
           { session }
@@ -80,6 +99,7 @@ export async function seedDatabase({
             {
               userId: admin._id,
               allocatedTokens: adminAllocatedTokens,
+              billingPeriod: currentBillingPeriod,
               updatedById: admin._id,
             },
           ],
@@ -114,6 +134,7 @@ export async function seedDatabase({
               {
                 userId: admin._id,
                 allocatedTokens: adminAllocatedTokens,
+                billingPeriod: currentBillingPeriod,
                 updatedById: admin._id,
               },
             ],
@@ -131,7 +152,15 @@ export async function seedDatabase({
           [
             {
               _id: models.GLOBAL_BUDGET_ID,
+              monthlyBudgetUsd: mongooseInstance.Types?.Decimal128
+                ? mongooseInstance.Types.Decimal128.fromString(initialMonthlyBudgetUsd.toFixed(6))
+                : mongoose.Types.Decimal128.fromString(initialMonthlyBudgetUsd.toFixed(6)),
               totalBudgetTokens: globalBudgetTokens,
+              defaultUserAllowance,
+              maxIndividualAllowance,
+              globalApiEnabled: true,
+              billingPeriod: currentBillingPeriod,
+              periodStartedAt: now,
               updatedById: admin._id,
             },
           ],
@@ -156,6 +185,60 @@ export async function seedDatabase({
           ],
           { session }
         );
+      } else if (
+        typeof models.GlobalBudget.updateOne === 'function' &&
+        typeof models.GlobalBudget.collection?.findOne === 'function'
+      ) {
+        const rawBudget = await models.GlobalBudget.collection.findOne(
+          { _id: models.GLOBAL_BUDGET_ID },
+          { session }
+        );
+        if (
+          rawBudget &&
+          (rawBudget.monthlyBudgetUsd === undefined ||
+            rawBudget.billingPeriod === undefined ||
+            rawBudget.globalApiEnabled === undefined)
+        ) {
+          const patch = {};
+          if (rawBudget.monthlyBudgetUsd === undefined) {
+            patch.monthlyBudgetUsd = mongoose.Types.Decimal128.fromString(
+              initialMonthlyBudgetUsd.toFixed(6)
+            );
+          }
+          if (rawBudget.reservedCostUsd === undefined) {
+            patch.reservedCostUsd = mongoose.Types.Decimal128.fromString('0.000000');
+          }
+          if (rawBudget.lifetimeCostUsd === undefined) {
+            patch.lifetimeCostUsd =
+              rawBudget.totalCostUsd ?? mongoose.Types.Decimal128.fromString('0.000000');
+          }
+          if (rawBudget.lifetimeConsumedTokens === undefined) {
+            patch.lifetimeConsumedTokens = rawBudget.consumedTokens ?? 0;
+          }
+          if (rawBudget.defaultUserAllowance === undefined) {
+            patch.defaultUserAllowance = defaultUserAllowance;
+          }
+          if (rawBudget.maxIndividualAllowance === undefined) {
+            patch.maxIndividualAllowance = maxIndividualAllowance;
+          }
+          if (rawBudget.globalApiEnabled === undefined) {
+            patch.globalApiEnabled = true;
+          }
+          if (!rawBudget.billingPeriod) {
+            patch.billingPeriod = currentBillingPeriod;
+          }
+          if (!rawBudget.periodStartedAt) {
+            patch.periodStartedAt = rawBudget.createdAt ?? now;
+          }
+          if (!Array.isArray(rawBudget.alertThresholds)) {
+            patch.alertThresholds = [50, 75, 90, 100];
+          }
+          await models.GlobalBudget.updateOne(
+            { _id: models.GLOBAL_BUDGET_ID },
+            { $set: patch },
+            { session }
+          );
+        }
       }
 
       if (adminCreated || budgetCreated) {
@@ -163,14 +246,20 @@ export async function seedDatabase({
           [
             {
               adminId: admin._id,
+              adminName: admin.fullName,
               targetUserId: admin._id,
+              targetUserName: admin.fullName,
               action: 'INITIAL_BOOTSTRAP_SEED',
               resourceType: 'SYSTEM',
               resourceId: String(admin._id),
+              previousValue: '(uninitialized)',
+              newValue: `admin=${admin.email} pool=${globalBudgetTokens} cap=$${initialMonthlyBudgetUsd.toFixed(2)}`,
+              details: 'Idempotent system bootstrap completed.',
               metadata: {
                 adminCreated,
                 budgetCreated,
                 initialGlobalBudgetTokens: globalBudgetTokens,
+                initialMonthlyBudgetUsd,
                 initialAdminAllocatedTokens: adminAllocatedTokens,
               },
             },

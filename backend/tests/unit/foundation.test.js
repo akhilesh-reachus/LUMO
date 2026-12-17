@@ -2,8 +2,15 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { isPlaceholderMongoUri, parseEnv } from '../../src/config/env.js';
-import { calculateEstimatedCostUsd } from '../../src/config/pricing.js';
+import {
+  isPlaceholderMongoUri,
+  parseEnv,
+  validateSeedAdminPassword,
+} from '../../src/config/env.js';
+import {
+  calculateEstimatedCostUsd,
+  requireAllowedClaudeModel,
+} from '../../src/config/pricing.js';
 import {
   ALLOCATION_ACTIONS,
   ALLOCATION_SCOPES,
@@ -70,6 +77,20 @@ describe('Unit Tests — Environment, Pricing, Serialization & Security Middlewa
     ]);
     assert.equal(isPlaceholderMongoUri(baseEnv.MONGODB_URI), false);
     assert.equal(isPlaceholderMongoUri('mongodb+srv://<username>:<password>@<cluster-url>/db'), true);
+
+    assert.throws(
+      () => parseEnv({ ...baseEnv, CORS_ORIGIN: '*' }),
+      /CORS_ORIGIN/
+    );
+    assert.equal(parseEnv({ ...baseEnv, ALLOW_PUBLIC_REGISTRATION: 'false' }).ALLOW_PUBLIC_REGISTRATION, false);
+    assert.equal(parseEnv({ ...baseEnv, ALLOW_PUBLIC_REGISTRATION: 'true' }).ALLOW_PUBLIC_REGISTRATION, true);
+
+    assert.throws(() => validateSeedAdminPassword('ChangeMeAdmin123!'), /weak or placeholder/);
+    assert.throws(() => validateSeedAdminPassword('short1A'), /at least 12/);
+    assert.doesNotThrow(() => validateSeedAdminPassword('Str0ngSeed!Admin99'));
+
+    assert.throws(() => requireAllowedClaudeModel('not-in-allowlist'), /allowlist/);
+    assert.equal(requireAllowedClaudeModel('claude-sonnet-4-20250514').id, 'claude-sonnet-4-20250514');
   });
 
   it('calculateEstimatedCostUsd computes model-specific expenditure independently of token budgets', () => {

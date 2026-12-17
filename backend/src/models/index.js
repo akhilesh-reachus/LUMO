@@ -6,3 +6,5 @@ export { Message } from './Message.js';
 export { TokenUsageTransaction } from './TokenUsageTransaction.js';
 export { TokenAllocationHistory } from './TokenAllocationHistory.js';
 export { AdminAuditLog } from './AdminAuditLog.js';
+export { Notification } from './Notification.js';
+export { BillingCycleSnapshot } from './BillingCycleSnapshot.js';

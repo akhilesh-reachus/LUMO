@@ -6,8 +6,8 @@ import {
   PlayCircle,
   RotateCcw,
   Save,
-  ShieldOff,
   ShieldCheck,
+  ShieldOff,
 } from 'lucide-react';
 import { AuditLogTable } from '../../../components/admin/AuditLog/AuditLogTable';
 import { ConfirmationDialog } from '../../../components/admin/ConfirmationDialog/ConfirmationDialog';
@@ -15,7 +15,7 @@ import { StatCard } from '../../../components/admin/StatCard/StatCard';
 import { TokenSpeedometer } from '../../../components/admin/TokenSpeedometer/TokenSpeedometer';
 import { UserAllocationSlider } from '../../../components/admin/UserAllocation/UserAllocationSlider';
 import { userService } from '../../../services/userService';
-import type { AdminAuditEntry, AdminUserRecord } from '../../../types';
+import type { AdminAuditEntry, AdminUserRecord, UserStatus } from '../../../types';
 import { formatConversationTimestamp, formatFullDate } from '../../../utils/dateGrouping';
 import { formatTokenCount, formatUSD } from '../../../utils/tokenCalculations';
 
@@ -39,15 +39,19 @@ export const UserDetailsPage: React.FC<UserDetailsPageProps> = ({
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'reset' | 'suspend' | null>(null);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await userService.getUserProfile(userId);
       setUser(res.user);
       setAuditLog(res.auditLog);
       setNotes(res.user.adminNotes || '');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to load user profile.');
     } finally {
       setLoading(false);
     }
@@ -59,12 +63,14 @@ export const UserDetailsPage: React.FC<UserDetailsPageProps> = ({
 
   const applyUpdate = async (payload: Parameters<typeof userService.updateUser>[1]) => {
     setSaving(true);
+    setErrorMsg(null);
     try {
       const res = await userService.updateUser(userId, payload);
-      // Gauge & profile strictly update AFTER backend confirms
       setUser(res.user);
       setAuditLog(res.auditLog);
       await onGlobalRefresh();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to update user.');
     } finally {
       setSaving(false);
     }
@@ -72,11 +78,14 @@ export const UserDetailsPage: React.FC<UserDetailsPageProps> = ({
 
   const handleResetUsage = async () => {
     setSaving(true);
+    setErrorMsg(null);
     try {
       const res = await userService.resetMonthlyUsage(userId);
       setUser(res.user);
       setAuditLog(res.auditLog);
       await onGlobalRefresh();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to reset user usage.');
     } finally {
       setSaving(false);
     }
@@ -85,14 +94,23 @@ export const UserDetailsPage: React.FC<UserDetailsPageProps> = ({
   if (loading || !user) {
     return (
       <div className="p-6 text-xs font-mono-num text-[#A6B0BB]">
-        LOADING USER PROFILE &amp; AUDIT TRAIL...
+        {errorMsg || 'LOADING USER PROFILE & AUDIT TRAIL...'}
       </div>
     );
   }
 
+  const alloc = user.allocation;
+  const allocatedTokens = alloc?.allocatedTokens ?? 0;
+  const usedTokens = alloc?.usedTokens ?? 0;
+  const inputTokens = alloc?.usedInputTokens ?? 0;
+  const outputTokens = alloc?.usedOutputTokens ?? 0;
+  const usedCostUsd = alloc?.usedCostUsd ?? 0;
+  const billingPeriod = alloc?.billingPeriod ?? '—';
+  const lifetimeUsed = alloc?.lifetimeUsedTokens ?? 0;
+  const lifetimeCost = alloc?.lifetimeCostUsd ?? 0;
+
   return (
     <div className="space-y-5">
-      {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -148,43 +166,62 @@ export const UserDetailsPage: React.FC<UserDetailsPageProps> = ({
             RESET USAGE
           </button>
 
-          {user.role !== 'admin' && (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => setConfirmAction('suspend')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-mono-num ${
-                user.status === 'suspended'
-                  ? 'border-[#5DD6C0]/50 bg-[#5DD6C0]/15 text-[#5DD6C0]'
-                  : 'border-[#FF5F63]/50 bg-[#FF5F63]/15 text-[#FF5F63]'
-              }`}
-            >
-              {user.status === 'suspended' ? (
-                <>
-                  <PlayCircle className="w-3.5 h-3.5" />
-                  REACTIVATE
-                </>
-              ) : (
-                <>
-                  <PauseCircle className="w-3.5 h-3.5" />
-                  SUSPEND USER
-                </>
-              )}
-            </button>
+          {user.role !== 'ADMIN' && (
+            <>
+              <select
+                value={user.status}
+                disabled={saving}
+                aria-label="User status"
+                onChange={(e) => void applyUpdate({ status: e.target.value as UserStatus })}
+                className="rounded border border-[#344252] bg-[#1C2732] px-2.5 py-1.5 text-xs font-mono-num text-[#F4F0E8] focus:outline-none"
+              >
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="INACTIVE">INACTIVE</option>
+                <option value="SUSPENDED">SUSPENDED</option>
+              </select>
+
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setConfirmAction('suspend')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-mono-num ${
+                  user.status === 'SUSPENDED'
+                    ? 'border-[#5DD6C0]/50 bg-[#5DD6C0]/15 text-[#5DD6C0]'
+                    : 'border-[#FF5F63]/50 bg-[#FF5F63]/15 text-[#FF5F63]'
+                }`}
+              >
+                {user.status === 'SUSPENDED' ? (
+                  <>
+                    <PlayCircle className="w-3.5 h-3.5" />
+                    REACTIVATE
+                  </>
+                ) : (
+                  <>
+                    <PauseCircle className="w-3.5 h-3.5" />
+                    SUSPEND USER
+                  </>
+                )}
+              </button>
+            </>
           )}
         </div>
       </div>
 
-      {/* User Identity Banner & Stats */}
+      {errorMsg && (
+        <div className="p-3 rounded border border-[#FF5F63]/50 bg-[#FF5F63]/10 text-xs text-[#F4F0E8]">
+          {errorMsg}
+        </div>
+      )}
+
       <div className="rounded bg-[#1C2732] border border-[#344252] p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="font-display font-bold text-lg text-[#F4F0E8]">{user.name}</h2>
+            <h2 className="font-display font-bold text-lg text-[#F4F0E8]">{user.fullName}</h2>
             <span
               className={`text-[10px] font-mono-num uppercase px-2 py-0.5 rounded border ${
-                user.status === 'suspended'
+                user.status === 'SUSPENDED'
                   ? 'bg-[#FF5F63]/15 border-[#FF5F63]/40 text-[#FF5F63]'
-                  : user.status === 'inactive'
+                  : user.status === 'INACTIVE'
                   ? 'bg-[#FFC46B]/15 border-[#FFC46B]/40 text-[#FFC46B]'
                   : 'bg-[#5DD6C0]/15 border-[#5DD6C0]/40 text-[#5DD6C0]'
               }`}
@@ -198,7 +235,7 @@ export const UserDetailsPage: React.FC<UserDetailsPageProps> = ({
             )}
           </div>
           <div className="mt-1 text-xs font-mono-num text-[#A6B0BB]">
-            {user.email} · ID: {user.id}
+            {user.email} · @{user.username} · ID: {user.id}
           </div>
         </div>
 
@@ -209,42 +246,48 @@ export const UserDetailsPage: React.FC<UserDetailsPageProps> = ({
           </div>
           <div>
             <div className="text-[9.5px] text-[#728090]">LAST ACTIVE</div>
-            <div className="text-[#F4F0E8]">{formatConversationTimestamp(user.lastActiveAt)}</div>
+            <div className="text-[#F4F0E8]">
+              {formatConversationTimestamp(user.lastActiveAt || user.createdAt)}
+            </div>
           </div>
           <div>
             <div className="text-[9.5px] text-[#728090]">BILLING PERIOD</div>
-            <div className="text-[#FF8A45]">{user.billingPeriod}</div>
+            <div className="text-[#FF8A45]">{billingPeriod}</div>
+          </div>
+          <div>
+            <div className="text-[9.5px] text-[#728090]">LIFETIME</div>
+            <div className="text-[#5DD6C0]">
+              {formatTokenCount(lifetimeUsed)} · {formatUSD(lifetimeCost)}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Individual KPIs */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <StatCard label="Conversations" value={user.conversationCount} />
         <StatCard label="Messages" value={user.messageCount} />
-        <StatCard label="Input Tokens" value={formatTokenCount(user.inputTokens)} />
-        <StatCard label="Output Tokens" value={formatTokenCount(user.outputTokens)} />
-        <StatCard label="Total Tokens" value={formatTokenCount(user.totalTokens)} tone="orange" />
-        <StatCard label="API Spend" value={formatUSD(user.totalCostUSD)} tone="mint" />
+        <StatCard label="Input Tokens" value={formatTokenCount(inputTokens)} />
+        <StatCard label="Output Tokens" value={formatTokenCount(outputTokens)} />
+        <StatCard label="Period Tokens" value={formatTokenCount(usedTokens)} tone="orange" />
+        <StatCard label="Period Spend" value={formatUSD(usedCostUsd)} tone="mint" />
       </div>
 
-      {/* Individual Speedometer + Allocation Slider + Internal Notes */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="xl:col-span-6">
           <TokenSpeedometer
-            usedTokens={user.totalTokens}
-            allocatedTokens={user.tokenLimit}
-            title={`${user.name.toUpperCase()} — QUOTA GAUGE`}
+            usedTokens={usedTokens}
+            allocatedTokens={allocatedTokens}
+            title={`${user.fullName.toUpperCase()} — QUOTA GAUGE`}
             subtitle="CONFIRMED BACKEND ALLOCATION VS CONSUMPTION"
           />
         </div>
 
         <div className="xl:col-span-6 space-y-4">
           <UserAllocationSlider
-            currentLimit={user.tokenLimit}
-            maxAllowance={maxAllowance}
+            currentLimit={allocatedTokens}
+            maxAllowance={Math.max(maxAllowance, allocatedTokens)}
             saving={saving}
-            onApply={(newLimit) => applyUpdate({ tokenLimit: newLimit })}
+            onApply={(newLimit) => applyUpdate({ allocatedTokens: newLimit })}
           />
 
           <div className="rounded bg-[#1C2732] border border-[#344252] p-4 space-y-2.5">
@@ -277,7 +320,6 @@ export const UserDetailsPage: React.FC<UserDetailsPageProps> = ({
         </div>
       </div>
 
-      {/* User Audit Log */}
       <div className="space-y-2">
         <h3 className="font-display font-semibold text-xs uppercase tracking-wider text-[#A6B0BB]">
           USER ADMINISTRATIVE AUDIT LOG
@@ -290,8 +332,8 @@ export const UserDetailsPage: React.FC<UserDetailsPageProps> = ({
 
       <ConfirmationDialog
         open={confirmAction === 'reset'}
-        title={`Reset Monthly Usage for ${user.name}?`}
-        description="This resets input, output, total tokens, and tracked seat cost to zero for the current period and writes an audit record."
+        title={`Reset Current Period Usage for ${user.fullName}?`}
+        description="Resets this user's current-period token counter so they can resume chatting. Lifetime totals and billed platform Anthropic spend remain preserved in the audit ledger."
         confirmLabel="Reset Usage"
         tone="warning"
         onCancel={() => setConfirmAction(null)}
@@ -304,22 +346,22 @@ export const UserDetailsPage: React.FC<UserDetailsPageProps> = ({
       <ConfirmationDialog
         open={confirmAction === 'suspend'}
         title={
-          user.status === 'suspended'
-            ? `Reactivate ${user.name}?`
-            : `Suspend ${user.name}?`
+          user.status === 'SUSPENDED'
+            ? `Reactivate ${user.fullName}?`
+            : `Suspend ${user.fullName}?`
         }
         description={
-          user.status === 'suspended'
+          user.status === 'SUSPENDED'
             ? 'Restores user login and Claude API access immediately.'
             : 'Blocks this user from signing in or sending prompts immediately.'
         }
-        confirmLabel={user.status === 'suspended' ? 'Reactivate' : 'Suspend User'}
-        tone={user.status === 'suspended' ? 'warning' : 'critical'}
+        confirmLabel={user.status === 'SUSPENDED' ? 'Reactivate' : 'Suspend User'}
+        tone={user.status === 'SUSPENDED' ? 'warning' : 'critical'}
         onCancel={() => setConfirmAction(null)}
         onConfirm={async () => {
           setConfirmAction(null);
           await applyUpdate({
-            status: user.status === 'suspended' ? 'active' : 'suspended',
+            status: user.status === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED',
           });
         }}
       />

@@ -24,6 +24,11 @@ const conversationSchema = new Schema(
       type: String,
       default: null,
     },
+    starred: {
+      type: Boolean,
+      default: false,
+      required: true,
+    },
     totalInputTokens: {
       type: Number,
       default: 0,

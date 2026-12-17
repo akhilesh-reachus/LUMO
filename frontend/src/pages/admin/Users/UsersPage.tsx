@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { UserPlus, X } from 'lucide-react';
 import { UserTable } from '../../../components/admin/UserTable/UserTable';
 import { userService } from '../../../services/userService';
-import type { AdminUserRecord } from '../../../types';
+import type { AdminUserRecord, UserRole } from '../../../types';
 
 interface UsersPageProps {
   users: AdminUserRecord[];
@@ -18,23 +18,35 @@ export const UsersPage: React.FC<UsersPageProps> = ({
   onNavigateLimits,
 }) => {
   const [createOpen, setCreateOpen] = useState(false);
-  const [name, setName] = useState('');
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [tokenLimit, setTokenLimit] = useState(100_000);
-  const [role, setRole] = useState<'user' | 'admin'>('user');
+  const [allocatedTokens, setAllocatedTokens] = useState(100_000);
+  const [role, setRole] = useState<UserRole>('MEMBER');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const handleUpdateLimit = async (userId: string, limit: number) => {
-    await userService.updateUser(userId, { tokenLimit: limit });
-    await onRefresh();
+    setActionError(null);
+    try {
+      await userService.updateUser(userId, { allocatedTokens: limit });
+      await onRefresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to update user limit.');
+    }
   };
 
   const handleToggleSuspend = async (user: AdminUserRecord) => {
-    const nextStatus = user.status === 'suspended' ? 'active' : 'suspended';
-    await userService.updateUser(user.id, { status: nextStatus });
-    await onRefresh();
+    setActionError(null);
+    try {
+      const nextStatus = user.status === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED';
+      await userService.updateUser(user.id, { status: nextStatus });
+      await onRefresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to update user status.');
+    }
   };
 
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -43,18 +55,20 @@ export const UsersPage: React.FC<UsersPageProps> = ({
     setSubmitting(true);
     try {
       await userService.createUser({
-        name: name.trim(),
+        fullName: fullName.trim(),
         email: email.trim(),
+        ...(username.trim() ? { username: username.trim() } : {}),
         password,
         role,
-        tokenLimit,
+        allocatedTokens,
       });
       setCreateOpen(false);
-      setName('');
+      setFullName('');
       setEmail('');
+      setUsername('');
       setPassword('');
-      setTokenLimit(100_000);
-      setRole('user');
+      setAllocatedTokens(100_000);
+      setRole('MEMBER');
       await onRefresh();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to create user.');
@@ -81,6 +95,12 @@ export const UsersPage: React.FC<UsersPageProps> = ({
           ADD USER
         </button>
       </div>
+
+      {actionError && (
+        <div className="p-3 rounded border border-[#FF5F63]/50 bg-[#FF5F63]/10 text-xs text-[#F4F0E8]">
+          {actionError}
+        </div>
+      )}
 
       <UserTable
         users={users}
@@ -126,33 +146,48 @@ export const UsersPage: React.FC<UsersPageProps> = ({
                   type="text"
                   required
                   minLength={2}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
                   className="w-full rounded bg-[#111820] border border-[#344252] focus:border-[#FF8A45] px-3 py-2 text-xs text-[#F4F0E8] focus:outline-none"
                 />
               </div>
 
-              <div>
-                <label className="block text-[10px] font-mono-num uppercase text-[#A6B0BB] mb-1">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded bg-[#111820] border border-[#344252] focus:border-[#FF8A45] px-3 py-2 text-xs text-[#F4F0E8] focus:outline-none"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-mono-num uppercase text-[#A6B0BB] mb-1">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full rounded bg-[#111820] border border-[#344252] focus:border-[#FF8A45] px-3 py-2 text-xs text-[#F4F0E8] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-mono-num uppercase text-[#A6B0BB] mb-1">
+                    Username (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="auto from email"
+                    className="w-full rounded bg-[#111820] border border-[#344252] focus:border-[#FF8A45] px-3 py-2 text-xs text-[#F4F0E8] placeholder:text-[#728090] focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div>
                 <label className="block text-[10px] font-mono-num uppercase text-[#A6B0BB] mb-1">
-                  Initial Password (min 6 chars)
+                  Initial Password (8+ chars, upper, lower, number)
                 </label>
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full rounded bg-[#111820] border border-[#344252] focus:border-[#FF8A45] px-3 py-2 text-xs text-[#F4F0E8] focus:outline-none"
@@ -166,11 +201,11 @@ export const UsersPage: React.FC<UsersPageProps> = ({
                   </label>
                   <select
                     value={role}
-                    onChange={(e) => setRole(e.target.value as 'user' | 'admin')}
+                    onChange={(e) => setRole(e.target.value as UserRole)}
                     className="w-full rounded bg-[#111820] border border-[#344252] px-3 py-2 text-xs font-mono-num text-[#F4F0E8] focus:outline-none"
                   >
-                    <option value="user">USER</option>
-                    <option value="admin">ADMIN</option>
+                    <option value="MEMBER">MEMBER</option>
+                    <option value="ADMIN">ADMIN</option>
                   </select>
                 </div>
 
@@ -182,8 +217,8 @@ export const UsersPage: React.FC<UsersPageProps> = ({
                     type="number"
                     min={0}
                     step={5000}
-                    value={tokenLimit}
-                    onChange={(e) => setTokenLimit(Math.max(0, Number(e.target.value)))}
+                    value={allocatedTokens}
+                    onChange={(e) => setAllocatedTokens(Math.max(0, Number(e.target.value)))}
                     className="w-full rounded bg-[#111820] border border-[#344252] px-3 py-2 text-xs font-mono-num text-[#F4F0E8] focus:outline-none"
                   />
                 </div>

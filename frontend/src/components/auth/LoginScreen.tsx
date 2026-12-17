@@ -4,16 +4,15 @@ import { AlertCircle, ArrowRight, Lock, Shield, UserPlus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export const LoginScreen: React.FC = () => {
-  const { login, register, authError, clearAuthError } = useAuth();
+  const { login, register, allowPublicRegistration, authError, clearAuthError } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
 
-  // Login state (single admin email prefilled; no mock user list)
-  const [email, setEmail] = useState('admin@lumo.ai');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
 
-  // Create Account state
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
+  const [regUsername, setRegUsername] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirm, setRegConfirm] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -21,6 +20,7 @@ export const LoginScreen: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
 
   const switchMode = (nextMode: 'login' | 'register') => {
+    if (nextMode === 'register' && !allowPublicRegistration) return;
     setMode(nextMode);
     setLocalError(null);
     if (authError) clearAuthError();
@@ -30,7 +30,7 @@ export const LoginScreen: React.FC = () => {
     e.preventDefault();
     setLocalError(null);
     setSubmitting(true);
-    await login({ email: email.trim(), password });
+    await login({ identifier: identifier.trim(), password });
     setSubmitting(false);
   };
 
@@ -43,8 +43,15 @@ export const LoginScreen: React.FC = () => {
       setLocalError('Full name must be at least 2 characters.');
       return;
     }
-    if (regPassword.length < 6) {
-      setLocalError('Password must be at least 6 characters.');
+    if (
+      regPassword.length < 8 ||
+      !/[A-Z]/.test(regPassword) ||
+      !/[a-z]/.test(regPassword) ||
+      !/[0-9]/.test(regPassword)
+    ) {
+      setLocalError(
+        'Password must be at least 8 characters and include uppercase, lowercase, and numeric characters.'
+      );
       return;
     }
     if (regPassword !== regConfirm) {
@@ -54,8 +61,9 @@ export const LoginScreen: React.FC = () => {
 
     setSubmitting(true);
     await register({
-      name: regName.trim(),
+      fullName: regName.trim(),
       email: regEmail.trim(),
+      ...(regUsername.trim() ? { username: regUsername.trim() } : {}),
       password: regPassword,
     });
     setSubmitting(false);
@@ -71,7 +79,6 @@ export const LoginScreen: React.FC = () => {
         transition={{ duration: 0.25 }}
         className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 border border-[#344252] rounded-md bg-[#151E27] overflow-hidden shadow-2xl"
       >
-        {/* Left Editorial Identity Column */}
         <div className="lg:col-span-5 bg-[#111820] border-b lg:border-b-0 lg:border-r border-[#344252] p-6 sm:p-8 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2.5">
@@ -82,7 +89,11 @@ export const LoginScreen: React.FC = () => {
                   strokeWidth="1.7"
                   fill="#151E27"
                 />
-                <polygon points="12,6 17,9 17,15 12,18 7,15 7,9" fill="#FF8A45" fillOpacity="0.18" />
+                <polygon
+                  points="12,6 17,9 17,15 12,18 7,15 7,9"
+                  fill="#FF8A45"
+                  fillOpacity="0.18"
+                />
                 <circle cx="12" cy="12" r="2.3" fill="#FF8A45" />
               </svg>
               <div>
@@ -100,8 +111,8 @@ export const LoginScreen: React.FC = () => {
               <span className="text-[#FF8A45]">Governance.</span>
             </h1>
             <p className="mt-3 text-xs text-[#A6B0BB] leading-relaxed">
-              Centralized Anthropic Claude API telemetry, user quota enforcement, and
-              per-seat expenditure auditing under a single Midnight Graphite console.
+              Centralized Anthropic Claude API telemetry, transactional quota enforcement, and
+              per-seat expenditure auditing backed by MongoDB.
             </p>
           </div>
 
@@ -111,13 +122,12 @@ export const LoginScreen: React.FC = () => {
               <span className="text-[#5DD6C0]">ACTIVE</span>
             </div>
             <div className="flex items-center justify-between">
-              <span>MONTHLY BUDGET GUARD</span>
-              <span className="text-[#FF8A45]">$200.00 CAP</span>
+              <span>USAGE LEDGER</span>
+              <span className="text-[#FF8A45]">MONGODB ACID</span>
             </div>
           </div>
         </div>
 
-        {/* Right Sign-In & Create Account Column */}
         <div className="lg:col-span-7 p-6 sm:p-8 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -129,30 +139,32 @@ export const LoginScreen: React.FC = () => {
               </h2>
             </div>
 
-            <div className="flex items-center rounded bg-[#111820] border border-[#344252] p-0.5">
-              <button
-                type="button"
-                onClick={() => switchMode('login')}
-                className={`px-3 py-1.5 rounded-[2px] text-[10.5px] font-mono-num transition-colors ${
-                  mode === 'login'
-                    ? 'bg-[#FF8A45] text-[#111820] font-semibold'
-                    : 'text-[#A6B0BB] hover:text-[#F4F0E8]'
-                }`}
-              >
-                SIGN IN
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('register')}
-                className={`px-3 py-1.5 rounded-[2px] text-[10.5px] font-mono-num transition-colors ${
-                  mode === 'register'
-                    ? 'bg-[#FF8A45] text-[#111820] font-semibold'
-                    : 'text-[#A6B0BB] hover:text-[#F4F0E8]'
-                }`}
-              >
-                CREATE ACCOUNT
-              </button>
-            </div>
+            {allowPublicRegistration && (
+              <div className="flex items-center rounded bg-[#111820] border border-[#344252] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  className={`px-3 py-1.5 rounded-[2px] text-[10.5px] font-mono-num transition-colors ${
+                    mode === 'login'
+                      ? 'bg-[#FF8A45] text-[#111820] font-semibold'
+                      : 'text-[#A6B0BB] hover:text-[#F4F0E8]'
+                  }`}
+                >
+                  SIGN IN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchMode('register')}
+                  className={`px-3 py-1.5 rounded-[2px] text-[10.5px] font-mono-num transition-colors ${
+                    mode === 'register'
+                      ? 'bg-[#FF8A45] text-[#111820] font-semibold'
+                      : 'text-[#A6B0BB] hover:text-[#F4F0E8]'
+                  }`}
+                >
+                  CREATE ACCOUNT
+                </button>
+              </div>
+            )}
           </div>
 
           {displayedError && (
@@ -162,26 +174,28 @@ export const LoginScreen: React.FC = () => {
             </div>
           )}
 
-          {mode === 'login' ? (
+          {mode === 'login' || !allowPublicRegistration ? (
             <>
               <form onSubmit={handleLoginSubmit} className="space-y-3.5">
                 <div>
                   <label
-                    htmlFor="login-email"
+                    htmlFor="login-identifier"
                     className="block text-[10.5px] font-mono-num uppercase tracking-wider text-[#A6B0BB] mb-1.5"
                   >
-                    Email Address
+                    Email or Username
                   </label>
                   <input
-                    id="login-email"
-                    type="email"
+                    id="login-identifier"
+                    type="text"
                     required
-                    value={email}
+                    autoComplete="username"
+                    value={identifier}
                     onChange={(e) => {
-                      setEmail(e.target.value);
+                      setIdentifier(e.target.value);
                       if (authError) clearAuthError();
                     }}
-                    className="w-full rounded bg-[#111820] border border-[#344252] focus:border-[#FF8A45] px-3 py-2 text-xs text-[#F4F0E8] focus:outline-none"
+                    placeholder="user@domain.com or username"
+                    className="w-full rounded bg-[#111820] border border-[#344252] focus:border-[#FF8A45] px-3 py-2 text-xs text-[#F4F0E8] placeholder:text-[#728090] focus:outline-none"
                   />
                 </div>
 
@@ -196,6 +210,7 @@ export const LoginScreen: React.FC = () => {
                     id="login-password"
                     type="password"
                     required
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
@@ -220,15 +235,21 @@ export const LoginScreen: React.FC = () => {
               <div className="pt-4 border-t border-[#344252] flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 font-mono-num text-[11px] text-[#A6B0BB]">
                   <Shield className="w-3.5 h-3.5 text-[#FF8A45]" />
-                  <span>Admin login: admin@lumo.ai</span>
+                  <span>
+                    {allowPublicRegistration
+                      ? 'Public sign-up enabled for standard seats'
+                      : 'Accounts are provisioned by your administrator'}
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => switchMode('register')}
-                  className="font-mono-num text-[11px] text-[#5DD6C0] hover:underline"
-                >
-                  CREATE USER ACCOUNT →
-                </button>
+                {allowPublicRegistration && (
+                  <button
+                    type="button"
+                    onClick={() => switchMode('register')}
+                    className="font-mono-num text-[11px] text-[#5DD6C0] hover:underline"
+                  >
+                    CREATE USER ACCOUNT →
+                  </button>
+                )}
               </div>
             </>
           ) : (
@@ -254,25 +275,47 @@ export const LoginScreen: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="reg-email"
-                  className="block text-[10.5px] font-mono-num uppercase tracking-wider text-[#A6B0BB] mb-1.5"
-                >
-                  Email Address
-                </label>
-                <input
-                  id="reg-email"
-                  type="email"
-                  required
-                  value={regEmail}
-                  onChange={(e) => {
-                    setRegEmail(e.target.value);
-                    setLocalError(null);
-                  }}
-                  placeholder="name@domain.com"
-                  className="w-full rounded bg-[#111820] border border-[#344252] focus:border-[#FF8A45] px-3 py-2 text-xs text-[#F4F0E8] placeholder:text-[#728090] focus:outline-none"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="reg-email"
+                    className="block text-[10.5px] font-mono-num uppercase tracking-wider text-[#A6B0BB] mb-1.5"
+                  >
+                    Email Address
+                  </label>
+                  <input
+                    id="reg-email"
+                    type="email"
+                    required
+                    value={regEmail}
+                    onChange={(e) => {
+                      setRegEmail(e.target.value);
+                      setLocalError(null);
+                    }}
+                    placeholder="name@domain.com"
+                    className="w-full rounded bg-[#111820] border border-[#344252] focus:border-[#FF8A45] px-3 py-2 text-xs text-[#F4F0E8] placeholder:text-[#728090] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="reg-username"
+                    className="block text-[10.5px] font-mono-num uppercase tracking-wider text-[#A6B0BB] mb-1.5"
+                  >
+                    Username (optional)
+                  </label>
+                  <input
+                    id="reg-username"
+                    type="text"
+                    value={regUsername}
+                    onChange={(e) => {
+                      setRegUsername(e.target.value);
+                      setLocalError(null);
+                    }}
+                    placeholder="auto from email"
+                    className="w-full rounded bg-[#111820] border border-[#344252] focus:border-[#FF8A45] px-3 py-2 text-xs text-[#F4F0E8] placeholder:text-[#728090] focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -281,13 +324,13 @@ export const LoginScreen: React.FC = () => {
                     htmlFor="reg-password"
                     className="block text-[10.5px] font-mono-num uppercase tracking-wider text-[#A6B0BB] mb-1.5"
                   >
-                    Password (min 6 chars)
+                    Password (min 8 chars)
                   </label>
                   <input
                     id="reg-password"
                     type="password"
                     required
-                    minLength={6}
+                    minLength={8}
                     value={regPassword}
                     onChange={(e) => {
                       setRegPassword(e.target.value);
@@ -308,7 +351,7 @@ export const LoginScreen: React.FC = () => {
                     id="reg-confirm"
                     type="password"
                     required
-                    minLength={6}
+                    minLength={8}
                     value={regConfirm}
                     onChange={(e) => {
                       setRegConfirm(e.target.value);
@@ -320,8 +363,7 @@ export const LoginScreen: React.FC = () => {
               </div>
 
               <p className="text-[11px] font-mono-num text-[#728090]">
-                Standard user seat provisioned automatically with the platform default token
-                allowance.
+                Standard MEMBER seat provisioned with the platform default token allowance.
               </p>
 
               <button

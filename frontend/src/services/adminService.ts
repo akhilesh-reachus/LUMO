@@ -1,6 +1,8 @@
 import type {
   AdminAuditEntry,
   AdminNotification,
+  BillingCycleSnapshot,
+  PlatformBudgetInfo,
   PlatformOverviewResponse,
   UsageRangeFilter,
 } from '../types';
@@ -12,40 +14,56 @@ export const adminService = {
   },
 
   updatePlatformBudget(payload: {
-    monthlyBudgetUSD?: number;
-    tokenAllocation?: number;
+    monthlyBudgetUsd?: number;
+    totalBudgetTokens?: number;
     defaultUserAllowance?: number;
     maxIndividualAllowance?: number;
     globalApiEnabled?: boolean;
     alertThresholds?: number[];
     billingPeriod?: string;
-  }): Promise<{ ok: boolean }> {
-    return apiRequest<{ ok: boolean }>('/api/admin/platform-budget', {
+    rolloverConfirmed?: boolean;
+  }): Promise<{ budget: PlatformBudgetInfo }> {
+    return apiRequest<{ budget: PlatformBudgetInfo }>('/api/admin/platform-budget', {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
+  },
+
+  rolloverBillingPeriod(payload: {
+    nextBillingPeriod: string;
+    reason?: string;
+    resetUserUsage?: boolean;
+    confirmResetCurrentPeriod?: boolean;
+  }): Promise<{ budget: PlatformBudgetInfo; snapshot: BillingCycleSnapshot }> {
+    return apiRequest<{ budget: PlatformBudgetInfo; snapshot: BillingCycleSnapshot }>(
+      '/api/admin/billing-period/rollover',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
   },
 
   getNotifications(): Promise<{ notifications: AdminNotification[] }> {
     return apiRequest<{ notifications: AdminNotification[] }>('/api/admin/notifications');
   },
 
-  markNotificationRead(id: string): Promise<{ ok: boolean }> {
-    return apiRequest<{ ok: boolean }>(`/api/admin/notifications/${id}`, {
+  markNotificationRead(id: string): Promise<{ notification: AdminNotification }> {
+    return apiRequest<{ notification: AdminNotification }>(`/api/admin/notifications/${id}`, {
       method: 'PATCH',
       body: JSON.stringify({ isRead: true }),
     });
   },
 
-  dismissNotification(id: string): Promise<{ ok: boolean }> {
-    return apiRequest<{ ok: boolean }>(`/api/admin/notifications/${id}`, {
+  dismissNotification(id: string): Promise<{ notification: AdminNotification }> {
+    return apiRequest<{ notification: AdminNotification }>(`/api/admin/notifications/${id}`, {
       method: 'PATCH',
       body: JSON.stringify({ dismissed: true }),
     });
   },
 
-  markAllNotificationsRead(): Promise<{ ok: boolean }> {
-    return apiRequest<{ ok: boolean }>('/api/admin/notifications/mark-all-read', {
+  markAllNotificationsRead(): Promise<{ modifiedCount: number }> {
+    return apiRequest<{ modifiedCount: number }>('/api/admin/notifications/mark-all-read', {
       method: 'POST',
     });
   },
@@ -57,6 +75,7 @@ export const adminService = {
   resetPlatformData(): Promise<{ ok: boolean }> {
     return apiRequest<{ ok: boolean }>('/api/admin/reset-platform-data', {
       method: 'POST',
+      body: JSON.stringify({ confirmation: 'RESET_PLATFORM_DATA' }),
     });
   },
 };

@@ -178,12 +178,12 @@ export const UsageGraph: React.FC<UsageGraphProps> = ({
                 }}
                 formatter={(value: number, name: string) => [
                   `$${Number(value).toFixed(2)}`,
-                  name === 'costUSD' ? 'API Expenditure' : 'Remaining Budget',
+                  name === 'costUsd' ? 'API Expenditure' : 'Remaining Budget',
                 ]}
               />
-              <Bar dataKey="costUSD" fill="#FF8A45" radius={[2, 2, 0, 0]} animationDuration={450} />
+              <Bar dataKey="costUsd" fill="#FF8A45" radius={[2, 2, 0, 0]} animationDuration={450} />
               <Bar
-                dataKey="remainingBudgetUSD"
+                dataKey="remainingBudgetUsd"
                 fill="#344252"
                 radius={[2, 2, 0, 0]}
                 animationDuration={450}
@@ -193,7 +193,6 @@ export const UsageGraph: React.FC<UsageGraphProps> = ({
         </ResponsiveContainer>
       </div>
 
-      {/* Legend */}
       <div className="mt-3 pt-2.5 border-t border-[#344252] flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono-num">
         {mode === 'tokens' ? (
           <div className="flex items-center gap-4">

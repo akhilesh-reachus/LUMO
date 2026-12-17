@@ -9,10 +9,20 @@ const adminAuditLogSchema = new Schema(
       ref: 'User',
       required: true,
     },
+    adminName: {
+      type: String,
+      default: '',
+      maxlength: 120,
+    },
     targetUserId: {
       type: Schema.Types.ObjectId,
       ref: 'User',
       default: null,
+    },
+    targetUserName: {
+      type: String,
+      default: null,
+      maxlength: 120,
     },
     action: {
       type: String,
@@ -28,6 +38,21 @@ const adminAuditLogSchema = new Schema(
       type: String,
       default: null,
       maxlength: 128,
+    },
+    previousValue: {
+      type: String,
+      default: '',
+      maxlength: 512,
+    },
+    newValue: {
+      type: String,
+      default: '',
+      maxlength: 512,
+    },
+    details: {
+      type: String,
+      default: '',
+      maxlength: 1000,
     },
     metadata: {
       type: Schema.Types.Mixed,
@@ -53,6 +78,7 @@ const adminAuditLogSchema = new Schema(
 adminAuditLogSchema.index({ adminId: 1, createdAt: -1 });
 adminAuditLogSchema.index({ targetUserId: 1, createdAt: -1 });
 adminAuditLogSchema.index({ action: 1, createdAt: -1 });
+adminAuditLogSchema.index({ createdAt: -1 });
 
 export const AdminAuditLog =
   mongoose.models.AdminAuditLog || mongoose.model('AdminAuditLog', adminAuditLogSchema);

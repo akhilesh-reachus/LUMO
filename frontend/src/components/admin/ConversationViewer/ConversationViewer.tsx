@@ -29,7 +29,6 @@ export const ConversationViewer: React.FC<ConversationViewerProps> = ({
 }) => {
   return (
     <div className="rounded bg-[#1C2732] border border-[#344252] flex flex-col overflow-hidden">
-      {/* Header */}
       <div className="px-4 py-3 border-b border-[#344252] bg-[#151E27] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
@@ -60,11 +59,10 @@ export const ConversationViewer: React.FC<ConversationViewerProps> = ({
         </div>
       </div>
 
-      {/* Messages */}
       <div className="p-4 space-y-3 max-h-[560px] overflow-y-auto bg-[#111820]/60">
         {messages.map((msg) => {
-          const isUser = msg.role === 'user';
-          const isSystem = msg.role === 'system';
+          const isUser = msg.role === 'USER';
+          const isSystem = msg.role === 'SYSTEM';
 
           return (
             <div
@@ -87,13 +85,8 @@ export const ConversationViewer: React.FC<ConversationViewerProps> = ({
                     <Bot className="w-3.5 h-3.5 text-[#FF8A45]" />
                   )}
                   <span className="font-semibold text-[#F4F0E8] uppercase">
-                    {isSystem ? 'SYSTEM' : isUser ? conversation.userName : `CLAUDE (${msg.model})`}
+                    {isSystem ? 'SYSTEM' : isUser ? conversation.userName : `CLAUDE (${msg.model || conversation.model})`}
                   </span>
-                  {msg.isMock && (
-                    <span className="px-1.5 py-0.5 rounded bg-[#111820] text-[#728090] text-[9.5px]">
-                      MOCK
-                    </span>
-                  )}
                 </div>
 
                 <div className="flex items-center gap-2.5 text-[#A6B0BB]">
@@ -102,7 +95,7 @@ export const ConversationViewer: React.FC<ConversationViewerProps> = ({
                   ) : (
                     <>
                       <span>{formatTokenCount(msg.outputTokens)} OUT</span>
-                      <span className="text-[#5DD6C0]">${msg.costUSD.toFixed(4)}</span>
+                      <span className="text-[#5DD6C0]">${msg.costUsd.toFixed(4)}</span>
                     </>
                   )}
                   <span className="text-[#728090]">{formatMessageTime(msg.createdAt)}</span>

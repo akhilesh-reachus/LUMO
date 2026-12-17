@@ -38,7 +38,7 @@ const ROUTE_META: Record<AdminRoute, { title: string; subtitle: string }> = {
   },
   analytics: {
     title: 'Token & Budget Analytics',
-    subtitle: '$200 MONTHLY CLAUDE API GOVERNANCE · MODEL-SPECIFIC COSTING',
+    subtitle: 'MONTHLY CLAUDE API GOVERNANCE · MODEL-SPECIFIC COSTING',
   },
   'chat-history': {
     title: 'User Chat History Inspector',
@@ -46,7 +46,7 @@ const ROUTE_META: Record<AdminRoute, { title: string; subtitle: string }> = {
   },
   limits: {
     title: 'Global Limit Management',
-    subtitle: 'PLATFORM CAPACITY POOL · BULK ALLOCATION GOVERNANCE',
+    subtitle: 'PLATFORM CAPACITY POOL · BILLING ROLLOVER · BULK GOVERNANCE',
   },
   notifications: {
     title: 'Alert & Notification Center',
@@ -67,6 +67,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ onSwitchToUserChat }) =>
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [range, setRange] = useState<UsageRangeFilter>('30d');
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [overview, setOverview] = useState<PlatformOverviewResponse | null>(null);
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
@@ -74,6 +75,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ onSwitchToUserChat }) =>
 
   const refreshAll = useCallback(async () => {
     setRefreshing(true);
+    setLoadError(null);
     try {
       const [ov, us, nf] = await Promise.all([
         adminService.getOverview(range),
@@ -83,6 +85,8 @@ export const AdminShell: React.FC<AdminShellProps> = ({ onSwitchToUserChat }) =>
       setOverview(ov);
       setUsers(us.users);
       setNotifications(nf.notifications);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to load admin telemetry.');
     } finally {
       setRefreshing(false);
     }
@@ -123,7 +127,7 @@ export const AdminShell: React.FC<AdminShellProps> = ({ onSwitchToUserChat }) =>
         <AdminHeader
           title={meta.title}
           subtitle={meta.subtitle}
-          claudeMode={overview?.claudeMode ?? 'mock'}
+          claudeConfigured={overview?.claudeConfigured ?? false}
           globalApiEnabled={overview?.budget.globalApiEnabled ?? true}
           unreadNotifications={unreadCount}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
@@ -134,7 +138,20 @@ export const AdminShell: React.FC<AdminShellProps> = ({ onSwitchToUserChat }) =>
         />
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="max-w-7xl mx-auto">
+          <div className="max-w-7xl mx-auto space-y-4">
+            {loadError && (
+              <div className="rounded border border-[#FF5F63]/50 bg-[#FF5F63]/10 px-4 py-3 text-xs text-[#F4F0E8] flex items-center justify-between gap-3">
+                <span>{loadError}</span>
+                <button
+                  type="button"
+                  onClick={() => void refreshAll()}
+                  className="px-2.5 py-1 rounded border border-[#FF5F63]/40 text-[10.5px] font-mono-num text-[#FF5F63]"
+                >
+                  RETRY
+                </button>
+              </div>
+            )}
+
             {activeRoute === 'overview' && (
               <OverviewPage
                 overview={overview}

@@ -53,29 +53,27 @@ export const PlatformBudgetCard: React.FC<PlatformBudgetCardProps> = ({
         )}
       </div>
 
-      {/* Primary Budget Readout */}
       <div className="grid grid-cols-3 gap-2.5">
         <div className="bg-[#151E27] border border-[#344252]/70 rounded p-3">
           <div className="text-[9.5px] font-mono-num text-[#A6B0BB]">MONTHLY CAP</div>
           <div className="mt-1 font-mono-num text-lg sm:text-xl font-semibold text-[#F4F0E8]">
-            {formatUSD(budget.monthlyBudgetUSD)}
+            {formatUSD(budget.monthlyBudgetUsd)}
           </div>
         </div>
         <div className="bg-[#151E27] border border-[#344252]/70 rounded p-3">
           <div className="text-[9.5px] font-mono-num text-[#A6B0BB]">ACTUAL SPEND</div>
           <div className="mt-1 font-mono-num text-lg sm:text-xl font-semibold text-[#FF8A45]">
-            {formatUSD(budget.actualSpendUSD)}
+            {formatUSD(budget.actualSpendUsd)}
           </div>
         </div>
         <div className="bg-[#151E27] border border-[#344252]/70 rounded p-3">
           <div className="text-[9.5px] font-mono-num text-[#A6B0BB]">REMAINING</div>
           <div className={`mt-1 font-mono-num text-lg sm:text-xl font-semibold ${accentText}`}>
-            {formatUSD(budget.remainingBudgetUSD)}
+            {formatUSD(budget.remainingBudgetUsd)}
           </div>
         </div>
       </div>
 
-      {/* Progress Bar */}
       <div>
         <div className="flex items-center justify-between text-[11px] font-mono-num mb-1.5">
           <span className="text-[#A6B0BB]">BUDGET CONSUMPTION</span>
@@ -99,22 +97,21 @@ export const PlatformBudgetCard: React.FC<PlatformBudgetCardProps> = ({
         <div className="mt-2.5 grid grid-cols-2 gap-2 text-[11px] font-mono-num">
           <div className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[#111820] border border-[#344252]/60">
             <span className="text-[#728090]">INPUT COST</span>
-            <span className="text-[#F4F0E8]">${budget.inputCostUSD.toFixed(2)}</span>
+            <span className="text-[#F4F0E8]">${budget.inputCostUsd.toFixed(2)}</span>
           </div>
           <div className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[#111820] border border-[#344252]/60">
             <span className="text-[#728090]">OUTPUT COST</span>
-            <span className="text-[#F4F0E8]">${budget.outputCostUSD.toFixed(2)}</span>
+            <span className="text-[#F4F0E8]">${budget.outputCostUsd.toFixed(2)}</span>
           </div>
         </div>
       </div>
 
-      {/* 90% Warning / 100% Block Notice */}
       {pct >= 100 ? (
         <div className="flex items-start gap-2 p-2.5 rounded bg-[#FF5F63]/12 border border-[#FF5F63]/45 text-[11px] text-[#F4F0E8]">
           <ShieldAlert className="w-4 h-4 text-[#FF5F63] shrink-0 mt-0.5" />
           <span>
             <strong>100% Budget Exhausted:</strong> Backend is blocking new Claude API requests
-            until budget cap is raised.
+            until budget cap is raised or period is rolled over.
           </span>
         </div>
       ) : pct >= 90 ? (

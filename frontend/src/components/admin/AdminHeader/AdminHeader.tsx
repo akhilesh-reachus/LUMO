@@ -5,7 +5,7 @@ import type { AdminRoute } from '../../../types';
 interface AdminHeaderProps {
   title: string;
   subtitle: string;
-  claudeMode: 'live' | 'mock';
+  claudeConfigured: boolean;
   globalApiEnabled?: boolean;
   unreadNotifications: number;
   onOpenMobileMenu: () => void;
@@ -18,7 +18,7 @@ interface AdminHeaderProps {
 export const AdminHeader: React.FC<AdminHeaderProps> = ({
   title,
   subtitle,
-  claudeMode,
+  claudeConfigured,
   globalApiEnabled = true,
   unreadNotifications,
   onOpenMobileMenu,
@@ -47,7 +47,6 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        {/* Global API Status */}
         <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#111820] border border-[#344252] text-[10.5px] font-mono-num">
           <span
             className={`w-1.5 h-1.5 rounded-full ${
@@ -59,15 +58,14 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           </span>
         </div>
 
-        {/* Claude Engine Mode Badge */}
         <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#111820] border border-[#344252] text-[10.5px] font-mono-num">
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              claudeMode === 'live' ? 'bg-[#5DD6C0]' : 'bg-[#FFC46B]'
+              claudeConfigured ? 'bg-[#5DD6C0]' : 'bg-[#FF5F63]'
             }`}
           />
-          <span className="text-[#A6B0BB]">
-            {claudeMode === 'live' ? 'CLAUDE LIVE' : 'DEV MOCK MODE'}
+          <span className={claudeConfigured ? 'text-[#A6B0BB]' : 'text-[#FF5F63]'}>
+            {claudeConfigured ? 'ANTHROPIC READY' : 'API KEY MISSING'}
           </span>
         </div>
 

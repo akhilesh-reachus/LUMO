@@ -10,10 +10,20 @@ const tokenUsageTransactionSchema = new Schema(
       ref: 'User',
       required: true,
     },
+    userEmail: {
+      type: String,
+      default: null,
+      maxlength: 255,
+    },
+    userFullName: {
+      type: String,
+      default: null,
+      maxlength: 120,
+    },
     conversationId: {
       type: Schema.Types.ObjectId,
       ref: 'Conversation',
-      required: true,
+      default: null,
     },
     userMessageId: {
       type: Schema.Types.ObjectId,
@@ -30,6 +40,17 @@ const tokenUsageTransactionSchema = new Schema(
       required: true,
       maxlength: 100,
     },
+    billingPeriod: {
+      type: String,
+      default: () => new Date().toISOString().slice(0, 7),
+      maxlength: 32,
+      required: true,
+    },
+    idempotencyKey: {
+      type: String,
+      default: null,
+      maxlength: 128,
+    },
     status: {
       type: String,
       enum: Object.values(TRANSACTION_STATUSES),
@@ -40,6 +61,11 @@ const tokenUsageTransactionSchema = new Schema(
       type: Number,
       required: true,
       min: 0,
+    },
+    reservedCostUsd: {
+      type: Schema.Types.Decimal128,
+      default: () => mongoose.Types.Decimal128.fromString('0.000000'),
+      required: true,
     },
     estimatedInputTokens: {
       type: Number,
@@ -63,10 +89,32 @@ const tokenUsageTransactionSchema = new Schema(
       min: 0,
       required: true,
     },
+    cacheCreationTokens: {
+      type: Number,
+      default: 0,
+      min: 0,
+      required: true,
+    },
+    cacheReadTokens: {
+      type: Number,
+      default: 0,
+      min: 0,
+      required: true,
+    },
     actualTotalTokens: {
       type: Number,
       default: 0,
       min: 0,
+      required: true,
+    },
+    inputCostUsd: {
+      type: Schema.Types.Decimal128,
+      default: () => mongoose.Types.Decimal128.fromString('0.000000'),
+      required: true,
+    },
+    outputCostUsd: {
+      type: Schema.Types.Decimal128,
+      default: () => mongoose.Types.Decimal128.fromString('0.000000'),
       required: true,
     },
     estimatedCostUsd: {
@@ -91,6 +139,10 @@ const tokenUsageTransactionSchema = new Schema(
       type: Date,
       default: null,
     },
+    archivedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     collection: 'token_usage_transactions',
@@ -106,7 +158,12 @@ tokenUsageTransactionSchema.index(
   { assistantMessageId: 1 },
   { unique: true, partialFilterExpression: { assistantMessageId: { $type: 'objectId' } } }
 );
+tokenUsageTransactionSchema.index(
+  { userId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } }
+);
 tokenUsageTransactionSchema.index({ userId: 1, createdAt: -1 });
+tokenUsageTransactionSchema.index({ billingPeriod: 1, status: 1, createdAt: 1 });
 tokenUsageTransactionSchema.index({ status: 1, expiresAt: 1 });
 tokenUsageTransactionSchema.index({ conversationId: 1, createdAt: -1 });
 

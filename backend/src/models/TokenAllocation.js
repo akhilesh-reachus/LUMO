@@ -22,11 +22,43 @@ const tokenAllocationSchema = new Schema(
       min: 0,
       required: true,
     },
+    usedInputTokens: {
+      type: Number,
+      default: 0,
+      min: 0,
+      required: true,
+    },
+    usedOutputTokens: {
+      type: Number,
+      default: 0,
+      min: 0,
+      required: true,
+    },
+    usedCostUsd: {
+      type: Schema.Types.Decimal128,
+      default: () => mongoose.Types.Decimal128.fromString('0.000000'),
+      required: true,
+    },
     reservedTokens: {
       type: Number,
       default: 0,
       min: 0,
       required: true,
+    },
+    billingPeriod: {
+      type: String,
+      default: () => new Date().toISOString().slice(0, 7),
+      maxlength: 32,
+      required: true,
+    },
+    limitEnabled: {
+      type: Boolean,
+      default: true,
+      required: true,
+    },
+    warningThresholds: {
+      type: [Number],
+      default: () => [50, 75, 90, 100],
     },
     lifetimeUsedTokens: {
       type: Number,
