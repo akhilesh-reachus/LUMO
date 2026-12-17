@@ -1,0 +1,39 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: reachus-chatbot-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    ports:
+      - "${PORT:-3000}:3000"
+
+  # Optional local MongoDB replica set (single-node rs0 for local offline tests without Atlas)
+  # Start with: docker compose --profile local-db up -d mongodb
+  mongodb:
+    image: mongo:7
+    profiles:
+      - local-db
+    container_name: reachus-chatbot-mongodb
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "${MONGODB_LOCAL_PORT:-27017}:27017"
+    volumes:
+      - reachus_mongodb_data:/data/db
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mongosh --quiet --eval \"try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }).ok }\" | grep -q 1",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+volumes:
+  reachus_mongodb_data:
+    name: reachus_mongodb_data

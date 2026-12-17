@@ -1,0 +1,32 @@
+export const ERROR_CODES = Object.freeze({
+  UNAUTHORIZED: 'UNAUTHORIZED',
+  FORBIDDEN: 'FORBIDDEN',
+  ACCOUNT_DEACTIVATED: 'ACCOUNT_DEACTIVATED',
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  TOKEN_REVOKED: 'TOKEN_REVOKED',
+  VALIDATION_ERROR: 'VALIDATION_ERROR',
+  NOT_FOUND: 'NOT_FOUND',
+  CONFLICT: 'CONFLICT',
+  INSUFFICIENT_USER_TOKENS: 'INSUFFICIENT_USER_TOKENS',
+  INSUFFICIENT_GLOBAL_BUDGET: 'INSUFFICIENT_GLOBAL_BUDGET',
+  ALLOCATION_LIMIT_EXCEEDED: 'ALLOCATION_LIMIT_EXCEEDED',
+  INVALID_ALLOCATION_DECREASE: 'INVALID_ALLOCATION_DECREASE',
+  RATE_LIMIT_EXCEEDED: 'RATE_LIMIT_EXCEEDED',
+  CLAUDE_API_ERROR: 'CLAUDE_API_ERROR',
+  DATABASE_UNAVAILABLE: 'DATABASE_UNAVAILABLE',
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
+});
+
+export class AppError extends Error {
+  /**
+   * Operational application error with HTTP status and machine-readable code.
+   */
+  constructor(message, { statusCode = 500, code = ERROR_CODES.INTERNAL_ERROR, details = null } = {}) {
+    super(message);
+    this.name = 'AppError';
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+    this.isOperational = true;
+  }
+}
